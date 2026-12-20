@@ -208,7 +208,7 @@ async function load(){
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";
- if(s){try{await load();draw()}catch(e){say("DB 연결 실패: "+(e.message||e))}}}
+ if(s){try{await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 sb.auth.onAuthStateChange(function(ev,s){var u=s?s.user.id:null;if(u===uid&&ev!="INITIAL_SESSION")return;uid=u;start(s)});
 document.addEventListener("click",async function(ev){
  var t=ev.target.closest("[data-t]");if(t){tab=t.dataset.t;draw();window.scrollTo(0,0);return}
