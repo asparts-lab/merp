@@ -231,13 +231,25 @@ function draw(){
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function md(x){return x?x.slice(5,10):""}
+async function getAllRows(table){
+ var all=[],from=0,step=1000;
+ while(true){
+  var q=sb.from(table).select("*");
+  if(table==="bom")q=q.order("product_id",{ascending:true}).order("mat_id",{ascending:true});
+  else q=q.order("id",{ascending:true});
+  var r=await q.range(from,from+step-1);
+  if(r.error)throw r.error;
+  all=all.concat(r.data||[]);
+  if(!r.data||r.data.length<step)break;
+  from+=step;
+ }
+ return all;
+}
 async function load(){
  var T=["materials","products","bom","orders","receipts","work_orders","defects"];
- var r=await Promise.all(T.map(function(t){var q=sb.from(t).select("*");return t=="bom"?q:q.order("id",{ascending:true})}));
- var d=r.map(function(x){if(x.error)throw x.error;return x.data});
- var vr=await sb.from("material_variants").select("*").order("id",{ascending:true});
- if(vr.error)throw vr.error;
- variants=vr.data.map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
+ var d=await Promise.all(T.map(function(t){return getAllRows(t)}));
+ var vr=await getAllRows("material_variants");
+ variants=vr.map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
  mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
  prods=d[1].map(function(x){return{id:x.id,name:x.name,bom:d[2].filter(function(b){return b.product_id==x.id}).map(function(b){return[b.mat_id,+b.qty]})}});
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
