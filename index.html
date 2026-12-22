@@ -197,14 +197,14 @@ function vWork(){
   if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">종료 확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   return '<div class="row"><div><b>#'+w.id+' '+e(p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span><div class="sub">'+sub+'</div><div class="sub">시작 '+tm(w.sa)+' · 종료 '+tm(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}).join("");
- return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품<select id="wp">'+opts(prods,function(p){return p.name+" (최대 "+n(canMake(p))+"개)"})+'</select></label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div><button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div></div></div>'}
+ return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품<select id="wp">'+opts(prods,function(p){return (p.code?p.code+" · ":"")+p.name+" (최대 "+n(canMake(p))+"개)"})+'</select></label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div><button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div></div></div>'}
 
 function vBom(){
  if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
  var p=prod(bp)||prods[0];bp=p.id;
  var mk=canMake(p),lim=p.bom.slice().sort(function(a,b){return Math.floor(mat(a[0]).stock/a[1])-Math.floor(mat(b[0]).stock/b[1])})[0];
  var avail=mats.filter(function(m){return !p.bom.some(function(b){return b[0]==m.id})});
- var sel='<select id="bps">'+prods.map(function(x){return '<option value="'+x.id+'"'+(x.id==p.id?' selected':'')+'>'+e(x.name)+'</option>'}).join("")+'</select>';
+ var sel='<select id="bps">'+prods.map(function(x){return '<option value="'+x.id+'"'+(x.id==p.id?' selected':'')+'>'+e((x.code?x.code+' · ':'')+x.name)+'</option>'}).join("")+'</select>';
  var rows=p.bom.map(function(b){var m=mat(b[0]),c=Math.floor(m.stock/b[1]);return '<div class="row"><div><b>'+e(m.name)+'</b>'+(lim&&lim[0]==m.id?'<span class="pill w">병목</span>':'')+'<div class="sub">'+e(m.code)+' · 현재고 '+n(m.stock)+m.unit+' · '+n(c)+'개분</div></div><div class="num">'+n(b[1])+' '+m.unit+'<div><button class="btn s" data-a="bdel" data-id="'+m.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">등록된 자재가 없습니다. 오른쪽에서 추가하세요.</div>';
  var fa=avail.length?'<form id="fba"><label>자재<select id="am">'+opts(avail,function(m){return m.code+" "+m.name})+'</select></label><label>제품 1개당 필요 수량<input id="aq" type="number" min="0.001" step="any" required inputmode="decimal"></label><button class="btn">BOM에 추가</button></form>':'<div class="empty">모든 자재가 이미 등록되어 있습니다.</div>';
  return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).name)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
@@ -212,8 +212,8 @@ function vBom(){
 function vBomList(){
  var rows=prods.map(function(p){
   if(!p.bom.length)return '<tr><th class="hl">'+e(p.name)+'</th><td colspan="5" style="text-align:left">등록된 자재가 없습니다.</td></tr>';
-  return p.bom.map(function(b,i){var m=mat(b[0]);return '<tr>'+(i?'':'<th class="hl" rowspan="'+p.bom.length+'">'+e(p.name)+'<div class="sub">생산 가능 '+n(canMake(p))+'개</div></th>')+'<td>'+e(m.code)+'</td><td style="text-align:left">'+e(m.name)+'</td><td>'+n(b[1])+' '+m.unit+'</td><td>'+n(m.stock)+' '+m.unit+'</td><td>'+n(Math.floor(m.stock/b[1]))+'개</td></tr>'}).join("")}).join("");
- return '<h2>전체 제품 BOM 리스트</h2><div class="card" style="overflow-x:auto"><table class="tb" style="min-width:560px"><tr><th>제품</th><th>자재 코드</th><th>자재명</th><th>1개당 소요량</th><th>현재고</th><th>구성 가능</th></tr>'+rows+'</table></div>'}
+  return p.bom.map(function(b,i){var m=mat(b[0]);return '<tr>'+(i?'':'<th class="hl" rowspan="'+p.bom.length+'">'+e((p.code?p.code+' · ':'')+p.name)+'<div class="sub">생산 가능 '+n(canMake(p))+'개</div></th>')+'<td>'+e(m.code)+'</td><td style="text-align:left">'+e(m.name)+'</td><td>'+n(b[1])+' '+m.unit+'</td><td>'+n(m.stock)+' '+m.unit+'</td><td>'+n(Math.floor(m.stock/b[1]))+'개</td></tr>'}).join("")}).join("");
+ return '<h2>전체 제품 BOM 리스트</h2><div class="card" style="overflow-x:auto"><table class="tb" style="min-width:620px"><tr><th>완제품 품번 · 품명</th><th>자재 코드</th><th>자재명</th><th>1개당 소요량</th><th>현재고</th><th>구성 가능</th></tr>'+rows+'</table></div>'}
 
 function vBad(){
  var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.name)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'</div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
@@ -258,7 +258,7 @@ async function load(){
   phase="자재 변환";
   mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
   phase="제품 및 BOM 연결";
-  prods=d[1].map(function(x){return{id:x.id,name:x.name,bom:d[2].filter(function(b){return b.product_id==x.id}).map(function(b){return[b.mat_id,+b.qty]})}});
+  prods=d[1].map(function(x){return{id:x.id,code:x.code||"",name:x.name,bom:d[2].filter(function(b){return b.product_id==x.id}).map(function(b){return[b.mat_id,+b.qty]})}});
   phase="발주 변환";
   orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
   phase="입고 변환";
