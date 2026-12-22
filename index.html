@@ -153,18 +153,30 @@ function vDash(){
 
 function vStock(){
  var rows=mats.map(function(m){
-  var low=m.stock<m.safe,pc=Math.min(100,m.safe>0?m.stock/(m.safe*2)*100:0);
-  var vs=variants.filter(function(v){return v.material_id==m.id});
+  var low=m.stock<m.safe,vs=variants.filter(function(v){return v.material_id==m.id});
+  var locs=vs.map(function(v){return v.loc||"위치 미정"}).filter(function(x,i,a){return a.indexOf(x)==i});
+  var locText=locs.length?locs.join(", "):(m.loc||"위치 미정");
   var detail=vs.length?vs.map(function(v){
    return '<div class="row" style="padding:8px 0"><div><b>'+e(v.color||"색상 미입력")+' / '+e(v.spec||"사양 미입력")+'</b><div class="sub">보관위치: '+e(v.loc||"위치 미정")+'</div></div><div class="num">'+n(v.stock)+' '+e(m.unit)+'</div></div>';
   }).join(""):'<div class="empty">등록된 옵션 재고가 없습니다.</div>';
-  return '<details class="material-group"><summary><div class="mg-main"><div><b>'+e(m.name)+'</b>'+(low?'<span class="pill w">부족</span>':'')+'<div class="sub">'+e(m.code)+' · 옵션 '+vs.length+'개</div></div><div class="mg-total"><b>'+n(m.stock)+' '+e(m.unit)+'</b><span class="sub">전체 재고</span></div></div></summary><div class="mg-detail">'+detail+'</div></details>';
+  return '<details class="material-group"><summary><div class="mg-main"><div><b>'+e(m.code)+'</b> · '+e(m.name)+(low?'<span class="pill w">부족</span>':'')+'<div class="sub">보관위치: '+e(locText)+' · 옵션 '+vs.length+'개</div></div><div class="mg-total"><b>'+n(m.stock)+' '+e(m.unit)+'</b><span class="sub">전체 재고</span></div></div></summary><div class="mg-detail">'+detail+'</div></details>';
  }).join("")||'<div class="empty">등록된 자재가 없습니다.</div>';
  var mk=prods.map(function(p){return '<div class="row"><b>'+e(p.name)+'</b><div class="num">'+n(canMake(p))+' 개</div></div>'}).join("");
- var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div><b>'+e(m.name)+'</b><div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
+ var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div><b>'+e(m.code)+' · '+e(m.name)+'</b><div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
  return '<div class="cols"><div><h2>자재 재고</h2><div class="card">'+rows+'</div></div><div><h2>지금 재고로 만들 수 있는 수량</h2><div class="card">'+mk+'</div><h2>이번 달 발주 대비 입고</h2><div class="card">'+od+'</div><h2>자재 등록</h2><div class="card"><form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form></div></div></div>'}
-function vLoc(){var zs={};mats.forEach(function(m){var z=(m.loc||"위치 미정").split(" ")[0];(zs[z]=zs[z]||[]).push(m)});
- var lh=Object.keys(zs).sort().map(function(z){return '<h2>'+e(z)+'</h2><div class="card">'+zs[z].map(function(m){return '<div class="row"><div><b>'+e(m.name)+'</b><div class="sub">'+e(m.code)+' · 현재고 '+n(m.stock)+m.unit+'</div></div><div class="num">'+e(m.loc||"-")+'</div></div>'}).join("")+'</div>'}).join("");
+function vLoc(){
+ var zs={};
+ variants.forEach(function(v){
+  var m=mat(v.material_id);if(!m)return;
+  var z=v.loc||"위치 미정";
+  (zs[z]=zs[z]||[]).push({m:m,v:v});
+ });
+ var lh=Object.keys(zs).sort().map(function(z){
+  var items=zs[z].map(function(x){
+   return '<div class="row"><div><b>'+e(x.m.code)+' · '+e(x.m.name)+'</b><div class="sub">'+e(x.v.color||"색상 미입력")+' / '+e(x.v.spec||"사양 미입력")+'</div></div><div class="num">'+n(x.v.stock)+' '+e(x.m.unit)+'</div></div>';
+  }).join("");
+  return '<h2>'+e(z)+'</h2><div class="card">'+items+'</div>';
+ }).join("")||'<div class="empty">등록된 보관 위치가 없습니다.</div>';
  var fl='<form id="fl"><label>자재<select id="lm">'+opts(mats,function(m){return m.code+" "+m.name})+'</select></label><label>새 보관 위치<input id="lv" placeholder="예: A구역 2-1" required></label><button class="btn">위치 변경</button></form>';
  return '<div class="cols"><div>'+lh+'</div><div><h2>보관 위치 변경</h2><div class="card">'+fl+'</div></div></div>'}
 
