@@ -246,20 +246,33 @@ async function getAllRows(table){
  return all;
 }
 async function load(){
- var T=["materials","products","bom","orders","receipts","work_orders","defects"];
- var d=await Promise.all(T.map(function(t){return getAllRows(t)}));
- var vr=await getAllRows("material_variants");
- variants=vr.map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
- mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
- prods=d[1].map(function(x){return{id:x.id,name:x.name,bom:d[2].filter(function(b){return b.product_id==x.id}).map(function(b){return[b.mat_id,+b.qty]})}});
- orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
- receipts=d[4].map(function(x){return{mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
- wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,made:x.made_qty==null?null:+x.made_qty,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}})}
+ var phase="조회 시작";
+ try{
+  var T=["materials","products","bom","orders","receipts","work_orders","defects"];
+  phase="기본 테이블 조회";
+  var d=await Promise.all(T.map(function(t){return getAllRows(t)}));
+  phase="옵션 자재 조회";
+  var vr=await getAllRows("material_variants");
+  phase="옵션 자재 변환";
+  variants=vr.map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
+  phase="자재 변환";
+  mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
+  phase="제품 및 BOM 연결";
+  prods=d[1].map(function(x){return{id:x.id,name:x.name,bom:d[2].filter(function(b){return b.product_id==x.id}).map(function(b){return[b.mat_id,+b.qty]})}});
+  phase="발주 변환";
+  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
+  phase="입고 변환";
+  receipts=d[4].map(function(x){return{mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
+  phase="작업지시 변환";
+  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,made:x.made_qty==null?null:+x.made_qty,sa:x.started_at,ea:x.ended_at}});
+  phase="불량 변환";
+  defects=d[6].map(function(x){return{mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}});
+ }catch(err){err.message="단계: "+phase+" / "+(err.message||String(err));throw err;}
+}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";
- if(s){try{await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
+ if(s){try{await load();try{draw()}catch(de){throw new Error("화면 표시 단계: "+(de.stack||de.message||de))}}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결/화면 오류</b><pre style="white-space:pre-wrap;word-break:break-word">'+(e.stack||e.message||JSON.stringify(e))+'</pre></div>'}}}
 sb.auth.onAuthStateChange(function(ev,s){var u=s?s.user.id:null;if(u===uid&&ev!="INITIAL_SESSION")return;uid=u;start(s)});
 document.addEventListener("click",async function(ev){
  var t=ev.target.closest("[data-t]");if(t){tab=t.dataset.t;draw();window.scrollTo(0,0);return}
