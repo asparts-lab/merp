@@ -7,8 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
-:root{--bg:#f0f2f5;--sf:#fff;--tx:#222b35;--mu:#6b7683;--ln:#dbe0e6;--ac:#1e88e5;--acx:#fff;--top:#2196f3;--side:#2b3342;--hl:#d3e8fb;--wn:#b4540a;--wnb:#fbe9d9;--ok:#2e7d4f;--okb:#dff1e6;
-color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root{--bg:#f0f2f5;--sf:#fff;--tx:#222b35;--mu:#6b7683;--ln:#dbe0e6;--ac:#1e88e5;--acx:#fff;--top:#2196f3;--side:#2b3342;--hl:#d3e8fb;--wn:#b4540a;--wnb:#fbe9d9;--ok:#2e7d4f;--okb:#dff1e6;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161a1f;--sf:#1f252c;--tx:#e8ebee;--mu:#9099a4;--ln:#323a43;--ac:#4da3f0;--acx:#08121c;--top:#1769b5;--side:#10151c;--hl:#24415c;--wn:#f0a064;--wnb:#3a2a1d;--ok:#6fcf97;--okb:#1d3326;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#161a1f;--sf:#1f252c;--tx:#e8ebee;--mu:#9099a4;--ln:#323a43;--ac:#4da3f0;--acx:#08121c;--top:#1769b5;--side:#10151c;--hl:#24415c;--wn:#f0a064;--wnb:#3a2a1d;--ok:#6fcf97;--okb:#1d3326;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
@@ -46,7 +45,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 .btn{font:inherit;background:var(--ac);color:var(--acx);border:0;border-radius:5px;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer}
 .btn.s{min-height:34px;padding:4px 12px;font-size:13px;background:none;color:var(--ac);border:1px solid var(--ac)}
 #msg{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:6px;font-size:14px;max-width:90%;z-index:9;display:none}
-.empty{color:var(--mu);padding:8px 0} 
+.empty{color:var(--mu);padding:8px 0}
 .material-group{border-bottom:1px solid var(--ln);padding:0}
 .material-group:last-child{border-bottom:0}
 .material-group summary{list-style:none;cursor:pointer;padding:12px 2px}
@@ -56,7 +55,6 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 .mg-main{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-right:28px}
 .mg-total{text-align:right;display:grid;line-height:1.4}
 .mg-detail{background:var(--bg);border-radius:5px;padding:4px 12px;margin:0 0 10px 0}
-
 .lo{margin-left:auto;background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:3px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .big{font-size:26px;font-weight:700;line-height:1.3;font-variant-numeric:tabular-nums}.big.w{color:var(--wn)}
@@ -120,7 +118,6 @@ function today(){var d=new Date();return ("0"+(d.getMonth()+1)).slice(-2)+"-"+("
 var tm;function say(t){var m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(tm);tm=setTimeout(function(){m.style.display="none"},2600)}
 function canMake(p){if(!p.bom.length)return 0;return Math.min.apply(null,p.bom.map(function(b){return Math.floor(mat(b[0]).stock/b[1])}))}
 function opts(a,f){return a.map(function(x){return '<option value="'+x.id+'">'+e(f(x))+'</option>'}).join("")}
-
 function vc(v,l){var mx=Math.max.apply(null,v.concat([1]));return '<div class="vc">'+v.map(function(x,i){return '<div'+(i==v.length-1?' class="cur"':'')+'><span>'+n(x)+'</span><i style="height:'+Math.round(x/mx*100)+'px"></i><span>'+l[i]+'</span></div>'}).join("")+'</div>'}
 function dnc(t,p,c,l){return '<div class="card"><div class="sub" style="margin-bottom:8px">'+t+'</div><div class="dc"><div class="dn" style="--p:'+p+';--c:'+c+'"><b>'+p+'%</b></div><div class="dl">'+l.map(function(x){return '<div><span>'+x[0]+'</span><b>'+x[1]+'</b></div>'}).join("")+'</div></div></div>'}
 function vDash(){
@@ -150,7 +147,6 @@ function vDash(){
  var dn='<div class="dns">'+dnc("발주 입고율",oq?Math.round(og/oq*100):0,"var(--ac)",[["입고",n(og)],["발주",n(oq)]])+dnc("작업지시 완료율",Math.round(ct.done/(wos.length||1)*100),"var(--ok)",[["대기",ct.planned+"건"],["진행 중",ct.in_progress+"건"],["완료",ct.done+"건"]])+dnc("재고 충족률",(mats.length?Math.round(okc/mats.length*100):0),sh.length?"var(--wn)":"var(--ok)",[["정상",okc+"종"],["부족",sh.length+"종"]])+'</div>';
  var tbl='<h2>제품별 현황</h2><div class="card" style="overflow-x:auto"><table class="tb"><tr><th>제품</th><th>대기</th><th>진행 중</th><th>완료</th><th>생산 가능</th></tr>'+prods.map(function(p){var c={planned:0,in_progress:0,done:0};wos.forEach(function(w){if(w.prod==p.id)c[w.st]++});return '<tr><th class="hl">'+e(p.name)+'</th><td>'+c.planned+'</td><td>'+c.in_progress+'</td><td>'+c.done+'</td><td>'+n(canMake(p))+'</td></tr>'}).join("")+'</table></div>';
  return dn+'<div class="kpis" style="margin-top:12px">'+kp("부족 자재",sh.length+" 종","전체 "+mats.length+"종 중",sh.length>0)+kp("진행 중 작업",ct.in_progress+" 건","대기 "+ct.planned+"건 · 완료 "+ct.done+"건")+kp("발주 입고율",(oq?Math.round(og/oq*100):0)+"%",n(og)+" / "+n(oq)+" 입고",og<oq)+kp("자재 불량",defects.length+" 건","해당 자재 "+(function(){var s={};defects.forEach(function(d){s[d.mat]=1});return Object.keys(s).length})()+"종")+'</div>'+tr+'<div class="cols"><div><h2>자재 재고와 안전재고 (세로선이 안전재고)</h2><div class="card">'+g+'</div></div><div><h2>확인이 필요한 자재</h2><div class="card">'+al+'</div><h2>작업지시 현황</h2><div class="card">'+sr+'</div><h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div></div>'+tbl}
-
 function vStock(){
  var rows=mats.map(function(m){
   var low=m.stock<m.safe,vs=variants.filter(function(v){return v.material_id==m.id});
@@ -179,12 +175,10 @@ function vLoc(){
  }).join("")||'<div class="empty">등록된 보관 위치가 없습니다.</div>';
  var fl='<form id="fl"><label>자재<select id="lm">'+opts(mats,function(m){return m.code+" "+m.name})+'</select></label><label>새 보관 위치<input id="lv" placeholder="예: A구역 2-1" required></label><button class="btn">위치 변경</button></form>';
  return '<div class="cols"><div>'+lh+'</div><div><h2>보관 위치 변경</h2><div class="card">'+fl+'</div></div></div>'}
-
 function vRecv(){
  var fo='<form id="fo"><label>발주 월<input id="om" type="month" value="'+CUR+'" required></label><div class="f2"><label>자재<select id="oi">'+opts(mats,function(m){return m.code+" "+m.name})+'</select></label><label>수량<input id="oq" type="number" min="1" step="any" required></label></div><button class="btn">발주 등록</button></form>';
  var h=receipts.slice().reverse().map(function(r){var m=mat(r.mat);return '<div class="row"><div><b>'+e(m.name)+'</b><div class="sub">'+r.at+(r.lot?' · 로트 '+e(r.lot):'')+'</div></div><div class="num">+'+n(r.qty)+' '+m.unit+'</div></div>'}).join("");
  return '<div class="cols"><div><h2>자재 입고 등록</h2><div class="card"><form id="fr"><label>자재<select id="rm">'+opts(mats,function(m){return m.code+" "+m.name})+'</select></label><div class="f2"><label>수량<input id="rq" type="number" min="1" step="any" required inputmode="decimal"></label><label>로트 번호<input id="rl" placeholder="선택"></label></div><button class="btn">입고 등록</button></form></div><h2>발주 등록</h2><div class="card">'+fo+'</div></div><div><h2>최근 입고</h2><div class="card">'+h+'</div></div></div>'}
-
 var owo=null,ewo=null;
 function tm(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function vWork(){
@@ -198,7 +192,6 @@ function vWork(){
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   return '<div class="row"><div><b>#'+w.id+' '+e(p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span><div class="sub">'+sub+'</div><div class="sub">시작 '+tm(w.sa)+' · 종료 '+tm(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}).join("");
  return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품<select id="wp">'+opts(prods,function(p){return (p.code?p.code+" · ":"")+p.name+" (최대 "+n(canMake(p))+"개)"})+'</select></label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div><button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div></div></div>'}
-
 function vBom(){
  if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
  var p=prod(bp)||prods[0];bp=p.id;
@@ -208,17 +201,14 @@ function vBom(){
  var rows=p.bom.map(function(b){var m=mat(b[0]),c=Math.floor(m.stock/b[1]);return '<div class="row"><div><b>'+e(m.name)+'</b>'+(lim&&lim[0]==m.id?'<span class="pill w">병목</span>':'')+'<div class="sub">'+e(m.code)+' · 현재고 '+n(m.stock)+m.unit+' · '+n(c)+'개분</div></div><div class="num">'+n(b[1])+' '+m.unit+'<div><button class="btn s" data-a="bdel" data-id="'+m.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">등록된 자재가 없습니다. 오른쪽에서 추가하세요.</div>';
  var fa=avail.length?'<form id="fba"><label>자재<select id="am">'+opts(avail,function(m){return m.code+" "+m.name})+'</select></label><label>제품 1개당 필요 수량<input id="aq" type="number" min="0.001" step="any" required inputmode="decimal"></label><button class="btn">BOM에 추가</button></form>':'<div class="empty">모든 자재가 이미 등록되어 있습니다.</div>';
  return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).name)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
-
 function vBomList(){
  var rows=prods.map(function(p){
-  if(!p.bom.length)return '<tr><th class="hl">'+e(p.name)+'</th><td colspan="5" style="text-align:left">등록된 자재가 없습니다.</td></tr>';
-  return p.bom.map(function(b,i){var m=mat(b[0]);return '<tr>'+(i?'':'<th class="hl" rowspan="'+p.bom.length+'">'+e((p.code?p.code+' · ':'')+p.name)+'<div class="sub">생산 가능 '+n(canMake(p))+'개</div></th>')+'<td>'+e(m.code)+'</td><td style="text-align:left">'+e(m.name)+'</td><td>'+n(b[1])+' '+m.unit+'</td><td>'+n(m.stock)+' '+m.unit+'</td><td>'+n(Math.floor(m.stock/b[1]))+'개</td></tr>'}).join("")}).join("");
- return '<h2>전체 제품 BOM 리스트</h2><div class="card" style="overflow-x:auto"><table class="tb" style="min-width:620px"><tr><th>완제품 품번 · 품명</th><th>자재 코드</th><th>자재명</th><th>1개당 소요량</th><th>현재고</th><th>구성 가능</th></tr>'+rows+'</table></div>'}
-
+  if(!p.bom.length)return '<tr><th class="hl"><b>'+e(p.code||"품번 없음")+'</b><div class="sub">('+e(p.name)+')</div></th><td colspan="5" style="text-align:left">등록된 자재가 없습니다.</td></tr>';
+  return p.bom.map(function(b,i){var m=mat(b[0]);return '<tr>'+(i?'':'<th class="hl" rowspan="'+p.bom.length+'"><b>'+e(p.code||"품번 없음")+'</b><div class="sub">('+e(p.name)+')</div><div class="sub">생산 가능 '+n(canMake(p))+'개</div></th>')+'<td>'+e(m.code)+'</td><td style="text-align:left">'+e(m.name)+'</td><td>'+n(b[1])+' '+m.unit+'</td><td>'+n(m.stock)+' '+m.unit+'</td><td>'+n(Math.floor(m.stock/b[1]))+'개</td></tr>'}).join("")}).join("");
+ return '<h2>전체 제품 BOM 리스트</h2><div class="card" style="overflow-x:auto"><table class="tb" style="min-width:620px"><tr><th>완제품 품번 / 품명</th><th>자재 코드</th><th>자재명</th><th>1개당 소요량</th><th>현재고</th><th>구성 가능</th></tr>'+rows+'</table></div>'}
 function vBad(){
  var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.name)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'</div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
  return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재<select id="bw">'+opts(mats,function(m){return m.code+" "+m.name+" (재고 "+n(m.stock)+m.unit+")"})+'</select></label><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
-
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
 function draw(){
  $("nav").innerHTML=TABS.map(function(t){var g=grp(t[0]),s='<button role="tab" data-t="'+t[0]+'"'+(g?' class="sb"':'')+' aria-selected="'+(t[0]==tab)+'">'+t[1]+'</button>';
@@ -227,7 +217,6 @@ function draw(){
   return s}).join("");
  $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
  $("app").innerHTML=(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,stock:vStock,recv:vRecv,work:vWork,bad:vBad})[tab]()+"</section>"}
-
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function md(x){return x?x.slice(5,10):""}
