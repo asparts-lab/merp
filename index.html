@@ -138,11 +138,9 @@ function vDash(){
  var oa=MON.map(function(_,i){return Object.keys(oh).reduce(function(a,k){return a+oh[k][i]},0)});
  var tv=MON.concat([CUR]).map(function(mo){var s=0;orders.forEach(function(o){if(o.month==mo&&(!tmat||o.mat==tmat))s+=o.qty});return s}),tl=MON.concat([CUR]).map(function(x){return x.slice(5)+"월"});
  var ms='<select id="tm" style="width:auto;min-height:36px"><option value="0"'+(tmat?'':' selected')+'>전체 종합</option>'+mats.map(function(m){return '<option value="'+m.id+'"'+(m.id==tmat?' selected':'')+'>'+e(m.name)+'</option>'}).join("")+'</select> <span class="sub">'+(tmat?'단위: '+mat(tmat).unit:'모든 자재의 수량 합계 (단위 구분 없음)')+'</span>';
- var pp=prods.map(function(p){var h=MON.concat([CUR]).map(function(mo){var s=0;wos.forEach(function(w){if(w.prod==p.id&&w.st=="done"&&(w.dm||CUR)==mo)s+=(w.made!=null?w.made:w.qty)});return s});return {p:p,h:h,s:h.reduce(function(a,b){return a+b},0)}});
- var pv=tl.map(function(_,i){return pp.reduce(function(a,x){return a+x.h[i]},0)});
+ var pv=tl.map(function(mo){var s=0;wos.forEach(function(w){if(w.st=="done"&&(w.dm||CUR)==mo)s+=(w.made!=null?w.made:w.qty)});return s});
  var ps=pv.reduce(function(a,b){return a+b},0);
- var pr=pp.map(function(x){return '<div class="row"><b>'+e(x.p.name)+'</b><div class="num">'+n(x.s)+' 개</div></div>'}).join("");
- var tr='<div class="cols"><div><h2>월별 발주량 추이</h2><div class="card">'+ms+vc(tv,tl)+'</div></div><div><h2>종합 생산량 (최근 6개월)</h2><div class="card"><div class="big">'+n(ps)+' 개</div><div class="sub">이번 달은 완료 처리한 작업지시 기준</div>'+vc(pv,tl)+pr+'</div></div></div>';
+ var tr='<div class="cols"><div><h2>월별 발주량 추이</h2><div class="card">'+ms+vc(tv,tl)+'</div></div><div><h2>종합 생산량 (최근 6개월)</h2><div class="card"><div class="big">'+n(ps)+' 개</div><div class="sub">이번 달은 완료 처리한 작업지시 기준</div>'+vc(pv,tl)+'</div></div></div>';
  var okc=mats.length-sh.length;
  var dn='<div class="dns">'+dnc("발주 입고율",oq?Math.round(og/oq*100):0,"var(--ac)",[["입고",n(og)],["발주",n(oq)]])+dnc("작업지시 완료율",Math.round(ct.done/(wos.length||1)*100),"var(--ok)",[["대기",ct.planned+"건"],["진행 중",ct.in_progress+"건"],["완료",ct.done+"건"]])+dnc("재고 충족률",(mats.length?Math.round(okc/mats.length*100):0),sh.length?"var(--wn)":"var(--ok)",[["정상",okc+"종"],["부족",sh.length+"종"]])+'</div>';
  var tbl='<h2>제품별 현황</h2><div class="card" style="overflow-x:auto"><table class="tb"><tr><th>제품</th><th>대기</th><th>진행 중</th><th>완료</th><th>생산 가능</th></tr>'+prods.map(function(p){var c={planned:0,in_progress:0,done:0};wos.forEach(function(w){if(w.prod==p.id)c[w.st]++});return '<tr><th class="hl">'+e(p.name)+'</th><td>'+c.planned+'</td><td>'+c.in_progress+'</td><td>'+c.done+'</td><td>'+n(canMake(p))+'</td></tr>'}).join("")+'</table></div>';
@@ -237,17 +235,18 @@ async function getAllRows(table){
 async function load(){
  var phase="조회 시작";
  try{
-  var T=["materials","products","bom","orders","receipts","work_orders","defects"];
-  phase="기본 테이블 조회";
+  var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants"];
+  phase="기본 자료 조회";
   var d=await Promise.all(T.map(function(t){return getAllRows(t)}));
-  phase="옵션 자재 조회";
-  var vr=await getAllRows("material_variants");
   phase="옵션 자재 변환";
-  variants=vr.map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
+  variants=d[7].map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
   phase="자재 변환";
   mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
   phase="제품 및 BOM 연결";
-  prods=d[1].map(function(x){return{id:x.id,code:x.code||"",name:x.name,bom:d[2].filter(function(b){return b.product_id==x.id}).map(function(b){return[b.mat_id,+b.qty]})}});
+  // BOM을 제품별로 한 번만 묶어 반복 검색을 제거
+  var bomByProduct=Object.create(null);
+  d[2].forEach(function(b){var k=String(b.product_id);if(!bomByProduct[k])bomByProduct[k]=[];bomByProduct[k].push([b.mat_id,+b.qty]);});
+  prods=d[1].map(function(x){return{id:x.id,code:x.code||"",name:x.name,bom:bomByProduct[String(x.id)]||[]}});
   phase="발주 변환";
   orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
   phase="입고 변환";
