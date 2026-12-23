@@ -158,7 +158,7 @@ function vStock(){
   var detail=vs.length?vs.map(function(v){
    return '<div class="row" style="padding:8px 0"><div><b>'+e(v.color||"색상 미입력")+' / '+e(v.spec||"사양 미입력")+'</b><div class="sub">보관위치: '+e(v.loc||"위치 미정")+'</div></div><div class="num">'+n(v.stock)+' '+e(m.unit)+'</div></div>';
   }).join(""):'<div class="empty">등록된 옵션 재고가 없습니다.</div>';
-  return '<details class="material-group"><summary><div class="mg-main"><div><b>'+e(m.code)+'</b> · '+e(m.name)+(low?'<span class="pill w">부족</span>':'')+'<div class="sub">보관위치: '+e(locText)+' · 옵션 '+vs.length+'개</div></div><div class="mg-total"><b>'+n(m.stock)+' '+e(m.unit)+'</b><span class="sub">전체 재고</span></div></div></summary><div class="mg-detail">'+detail+'</div></details>';
+  return '<details class="material-group"><summary><div class="mg-main"><div><b>'+e(m.code)+'</b>'+(low?'<span class="pill w">부족</span>':'')+'<div class="sub" style="font-size:14px">('+e(m.name)+')</div></div><div class="mg-total"><b>'+n(m.stock)+' '+e(m.unit)+'</b></div></div></summary><div class="mg-detail">'+detail+'</div></details>';
  }).join("")||'<div class="empty">등록된 자재가 없습니다.</div>';
  var mk=prods.map(function(p){return '<div class="row"><b>'+e(p.name)+'</b><div class="num">'+n(canMake(p))+' 개</div></div>'}).join("");
  var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div><b>'+e(m.code)+' · '+e(m.name)+'</b><div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
