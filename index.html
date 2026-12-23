@@ -95,7 +95,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 </style>
 </head>
 <body>
-<header><h1 id="ttl">MY FACTORY ERP</h1><nav id="nav" role="tablist"></nav><button id="lo" class="lo" style="display:none">로그아웃</button></header>
+<header><h1 id="ttl">MY FACTORY ERP</h1><nav id="nav" role="tablist"></nav><button id="bk" class="lo" style="display:none">백업</button><button id="lo" class="lo" style="display:none;margin-left:0">로그아웃</button></header>
 <main id="login" style="display:none;max-width:380px;margin:0 auto;padding:16px"><h2 style="margin:12px 0">로그인</h2><div class="card"><form id="fx"><label>이메일<input id="lx_e" type="email" required autocomplete="username"></label><label>비밀번호<input id="lx_p" type="password" required autocomplete="current-password"></label><button class="btn">로그인</button></form></div></main>
 <main id="app" style="display:none"></main>
 <div id="msg" role="status"></div>
@@ -199,13 +199,13 @@ function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"
 function vWork(){
  function card(w){var p=prod(w.prod),b="",mq=w.made!=null?w.made:w.qty;
   if(w.st=="planned")b+='<button class="btn s" data-a="start" data-id="'+w.id+'">시작</button>';
-  if(w.st=="in_progress")b+='<button class="btn s" data-a="endo" data-id="'+w.id+'">종료</button>';
+  if(w.st=="in_progress")b+='<button class="btn s" data-a="endo" data-id="'+w.id+'">완료</button>';
   b+='<button class="btn s" data-a="edit" data-id="'+w.id+'">수정</button><button class="btn s" data-a="wdel" data-id="'+w.id+'">삭제</button>';
   var sub=n(w.qty)+'개 목표'+(w.st=="done"?' · 실제 '+n(mq)+'개'+(mq<w.qty?' <span class="pill w">미달 '+n(w.qty-mq)+'</span>':''):'')+' · 납기 '+(w.due||"-");
   var fm="";
-  if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">종료 확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
+  if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
-  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 종료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}
+  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}
  function day(x){if(!x)return"날짜 없음";var d=new Date(x);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
  function qtyOf(w){return w.made!=null?w.made:w.qty}
  var open=wos.filter(function(w){return w.st!="done"}).reverse(),done=wos.filter(function(w){return w.st=="done"}).sort(function(a,b){return String(b.ea||"").localeCompare(String(a.ea||""))||b.id-a.id});
@@ -284,12 +284,32 @@ async function woUpdate(wid,patch,ok,btn){
  if(owo==wid)owo=null;draw();say(ok);
  load().then(function(){var a=document.activeElement;if(!a||!/^(INPUT|SELECT)$/.test(a.tagName))draw()}).catch(function(err){say("불러오기 실패: "+err.message)});
  return true}
-async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";
+var XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
+function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise(function(ok,no){var t=document.createElement("script");t.src=XLSX_URL;t.onload=ok;t.onerror=function(){t.remove();no(new Error("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."))};document.head.appendChild(t)})}
+async function backup(btn){
+ var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"]];
+ btn.disabled=true;btn.textContent="백업 중...";
+ try{await loadXlsx();
+  var d=await Promise.all(T.map(function(t){return getAllRows(t[0])}));
+  var M={},P={};d[0].forEach(function(x){M[x.id]=x});d[1].forEach(function(x){P[x.id]=x});
+  var wb=XLSX.utils.book_new();
+  T.forEach(function(t,i){
+   var rows=d[i].map(function(x){var o=Object.assign({},x),mid=x.mat_id!=null?x.mat_id:x.material_id;
+    if(mid!=null&&M[mid]){o["자재 품번"]=M[mid].code;o["자재 품명"]=M[mid].name}
+    if(x.product_id!=null&&P[x.product_id]){o["제품 품번"]=P[x.product_id].code||"";o["제품 품명"]=P[x.product_id].name}
+    return o});
+   XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),t[1])});
+  var n2=new Date(),day=ym(n2)+"-"+("0"+n2.getDate()).slice(-2);
+  XLSX.writeFile(wb,"MERP_백업_"+day+".xlsx");say("백업 파일을 내려받았습니다.");
+ }catch(err){say("백업 실패: "+err.message)}
+ btn.disabled=false;btn.textContent="백업"}
+async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
  if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 sb.auth.onAuthStateChange(function(ev,s){var u=s?s.user.id:null;if(u===uid&&ev!="INITIAL_SESSION")return;uid=u;start(s)});
 document.addEventListener("click",async function(ev){
  var t=ev.target.closest("[data-t]");if(t){tab=t.dataset.t;draw();window.scrollTo(0,0);return}
  var gg=ev.target.closest("[data-g]");if(gg){var G=GRP[+gg.dataset.g];if(grp(tab)!=G){tab=G.k[0];G.o=true}else G.o=!G.o;draw();window.scrollTo(0,0);return}
+ var bk=ev.target.closest("#bk");if(bk){await backup(bk);return}
  if(ev.target.closest("#lo")){await sb.auth.signOut();return}
  var b=ev.target.closest("[data-a]");if(!b)return;var a=b.dataset.a,id=+b.dataset.id;
  if(a=="endo"){owo=id;ewo=null;draw();return}
@@ -330,7 +350,7 @@ document.addEventListener("submit",async function(ev){
  ev.preventDefault();var id=ev.target.id;
  var pks=ev.target.querySelectorAll(".pk");for(var z=0;z<pks.length;z++){if(pks[z].querySelector("input[type=hidden]").value===""){say("품번을 검색해서 목록에서 골라 주세요.");return}}
  if(id=="fx"){var r=await sb.auth.signInWithPassword({email:$("lx_e").value.trim(),password:$("lx_p").value});if(r.error)say("로그인 실패: "+r.error.message+(r.error.status?" ("+r.error.status+")":""));return}
- if(id=="fwe"){var wi=+ev.target.dataset.id;await woUpdate(wi,{status:"done",made_qty:+ev.target.elements.mq.value},"종료 처리했고 자재를 차감했습니다.",ev.target.querySelector("button"));return}
+ if(id=="fwe"){var wi=+ev.target.dataset.id;await woUpdate(wi,{status:"done",made_qty:+ev.target.elements.mq.value},"완료 처리했고 자재를 차감했습니다.",ev.target.querySelector("button"));return}
  if(id=="fwx"){var wj=+ev.target.dataset.id,el=ev.target.elements,u={qty:+el.q.value,due:el.d.value||null};if(el.mq)u.made_qty=+el.mq.value;if(await run(sb.from("work_orders").update(u).eq("id",wj),"수정했습니다.")){ewo=null;draw()}return}
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}await run(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),"입고 등록: "+m.code+" +"+n(q))}
  if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}await run(sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null}),"작업지시를 등록했습니다.")}
