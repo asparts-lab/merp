@@ -113,8 +113,10 @@ var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
 var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["recv","입고"],["work","작업지시"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["bad","불량"]];
 function $(i){return document.getElementById(i)}
 function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
-function mat(id){var found=mats.filter(function(m){return m.id==id})[0];return found||{id:id,code:String(id),name:"미등록 자재",unit:"EA",safe:0,stock:0,loc:"위치 미정"}}
-function prod(id){return prods.filter(function(p){return p.id==id})[0]}
+var MM={},PM={},VM={};
+function buildIdx(){MM={};mats.forEach(function(m){MM[m.id]=m});PM={};prods.forEach(function(p){PM[p.id]=p});VM={};variants.forEach(function(v){(VM[v.material_id]=VM[v.material_id]||[]).push(v)})}
+function mat(id){var found=MM[id];return found||{id:id,code:String(id),name:"미등록 자재",unit:"EA",safe:0,stock:0,loc:"위치 미정"}}
+function prod(id){return PM[id]}
 function n(x){return (Math.round(x*100)/100).toLocaleString("ko-KR")}
 function today(){var d=new Date();return ("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
 var tm;function say(t){var m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(tm);tm=setTimeout(function(){m.style.display="none"},2600)}
@@ -131,7 +133,8 @@ function vDash(){
  defects.forEach(function(d){bad+=d.qty});
  function kp(l,v,s,w){return '<div class="card"><div class="sub">'+l+'</div><div class="big'+(w?' w':'')+'">'+v+'</div><div class="sub">'+s+'</div></div>'}
  var mx=Math.max.apply(null,mats.map(function(m){return Math.max(m.stock,m.safe)}));
- var g=mats.map(function(m){return '<div class="row"><b>'+e(m.name)+'</b><div class="num">'+n(m.stock)+' '+m.unit+'</div><div class="bar gg'+(m.stock<m.safe?' low':'')+'"><i style="width:'+m.stock/mx*100+'%"></i><u style="left:'+m.safe/mx*100+'%"></u></div></div>'}).join("");
+ var inS=mats.filter(function(m){return m.stock>0}).length,ze=mats.length-inS,tt=mats.length||1;
+ var g=[["전체 자재",mats.length,100],["재고 있음",inS,inS/tt*100],["재고 없음 (0)",ze,ze/tt*100]].map(function(x){return '<div class="row"><b>'+x[0]+'</b><div class="num">'+n(x[1])+' 종</div><div class="bar'+(x[0].indexOf("없음")>=0?' low':'')+'"><i style="width:'+x[2]+'%"></i></div></div>'}).join("");
  var al=sh.map(function(m){return '<div class="row"><div><b>'+e(m.name)+'</b><div class="sub">안전재고 '+n(m.safe)+m.unit+' 기준</div></div><div class="num" style="color:var(--wn)">'+n(m.safe-m.stock)+' '+m.unit+' 부족</div></div>'}).join("")||'<div class="empty">부족한 자재가 없습니다.</div>';
  var tot=wos.length||1,sr=[["대기","planned"],["진행 중","in_progress"],["완료","done"]].map(function(s){return '<div class="row"><b>'+s[0]+'</b><div class="num">'+ct[s[1]]+' 건</div><div class="bar"><i style="width:'+ct[s[1]]/tot*100+'%"></i></div></div>'}).join("");
  var why={};defects.forEach(function(d){var r=d.why||"사유 없음";why[r]=(why[r]||0)+1});
@@ -148,11 +151,11 @@ function vDash(){
  var okc=mats.length-sh.length;
  var dn='<div class="dns">'+dnc("발주 입고율",oq?Math.round(og/oq*100):0,"var(--ac)",[["입고",n(og)],["발주",n(oq)]])+dnc("작업지시 완료율",Math.round(ct.done/(wos.length||1)*100),"var(--ok)",[["대기",ct.planned+"건"],["진행 중",ct.in_progress+"건"],["완료",ct.done+"건"]])+dnc("재고 충족률",(mats.length?Math.round(okc/mats.length*100):0),sh.length?"var(--wn)":"var(--ok)",[["정상",okc+"종"],["부족",sh.length+"종"]])+'</div>';
 
- return dn+'<div class="kpis" style="margin-top:12px">'+kp("부족 자재",sh.length+" 종","전체 "+mats.length+"종 중",sh.length>0)+kp("진행 중 작업",ct.in_progress+" 건","대기 "+ct.planned+"건 · 완료 "+ct.done+"건")+kp("발주 입고율",(oq?Math.round(og/oq*100):0)+"%",n(og)+" / "+n(oq)+" 입고",og<oq)+kp("자재 불량",defects.length+" 건","해당 자재 "+(function(){var s={};defects.forEach(function(d){s[d.mat]=1});return Object.keys(s).length})()+"종")+'</div>'+tr+'<div class="cols"><div><h2>자재 재고와 안전재고 (세로선이 안전재고)</h2><div class="card">'+g+'</div></div><div><h2>확인이 필요한 자재</h2><div class="card">'+al+'</div><h2>작업지시 현황</h2><div class="card">'+sr+'</div><h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div></div>'}
+ return dn+'<div class="kpis" style="margin-top:12px">'+kp("부족 자재",sh.length+" 종","전체 "+mats.length+"종 중",sh.length>0)+kp("진행 중 작업",ct.in_progress+" 건","대기 "+ct.planned+"건 · 완료 "+ct.done+"건")+kp("발주 입고율",(oq?Math.round(og/oq*100):0)+"%",n(og)+" / "+n(oq)+" 입고",og<oq)+kp("자재 불량",defects.length+" 건","해당 자재 "+(function(){var s={};defects.forEach(function(d){s[d.mat]=1});return Object.keys(s).length})()+"종")+'</div>'+tr+'<div class="cols"><div><h2>자재 재고 현황</h2><div class="card">'+g+'</div></div><div><h2>확인이 필요한 자재</h2><div class="card">'+al+'</div><h2>작업지시 현황</h2><div class="card">'+sr+'</div><h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div></div>'}
 
 function vStock(){
  var rows=mats.map(function(m){
-  var low=m.stock<m.safe,vs=variants.filter(function(v){return v.material_id==m.id});
+  var low=m.stock<m.safe,vs=(VM[m.id]||[]);
   var locs=vs.map(function(v){return v.loc||"위치 미정"}).filter(function(x,i,a){return a.indexOf(x)==i});
   var locText=locs.length?locs.join(", "):(m.loc||"위치 미정");
   var detail=vs.length?vs.map(function(v){
@@ -231,19 +234,16 @@ var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_pub
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 function md(x){return x?x.slice(5,10):""}
 async function getAllRows(table){
- var all=[],from=0,step=1000;
- while(true){
-  var q=sb.from(table).select("*");
-  if(table==="bom")q=q.order("product_id",{ascending:true}).order("mat_id",{ascending:true});
-  else q=q.order("id",{ascending:true});
-  var r=await q.range(from,from+step-1);
-  if(r.error)throw r.error;
-  all=all.concat(r.data||[]);
-  if(!r.data||r.data.length<step)break;
-  from+=step;
- }
- return all;
-}
+ var step=1000;
+ function q(a){var x=sb.from(table).select("*",{count:"exact"});
+  if(table==="bom")x=x.order("product_id",{ascending:true}).order("mat_id",{ascending:true});
+  else x=x.order("id",{ascending:true});
+  return x.range(a,a+step-1)}
+ var r=await q(0);if(r.error)throw r.error;
+ var all=r.data||[],total=r.count||0;
+ if(total>step){var jobs=[];for(var a=step;a<total;a+=step)jobs.push(q(a));
+  var rs=await Promise.all(jobs);rs.forEach(function(x){if(x.error)throw x.error;all=all.concat(x.data||[])})}
+ return all}
 async function load(){
  var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants"];
  var d=await Promise.all(T.map(function(t){return getAllRows(t)}));
@@ -255,11 +255,11 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,made:x.made_qty==null?null:+x.made_qty,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}})}
+ defects=d[6].map(function(x){return{mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";
- if(s){try{await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
+ if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 sb.auth.onAuthStateChange(function(ev,s){var u=s?s.user.id:null;if(u===uid&&ev!="INITIAL_SESSION")return;uid=u;start(s)});
 document.addEventListener("click",async function(ev){
  var t=ev.target.closest("[data-t]");if(t){tab=t.dataset.t;draw();window.scrollTo(0,0);return}
