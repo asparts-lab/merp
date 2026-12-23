@@ -160,6 +160,83 @@ function vDash(){
 
  return dn+'<div class="kpis" style="margin-top:12px">'+kp("부족 자재",sh.length+" 종","전체 "+mats.length+"종 중",sh.length>0)+kp("진행 중 작업",ct.in_progress+" 건","대기 "+ct.planned+"건 · 완료 "+ct.done+"건")+kp("발주 입고율",(oq?Math.round(og/oq*100):0)+"%",n(og)+" / "+n(oq)+" 입고",og<oq)+kp("자재 불량",defects.length+" 건","해당 자재 "+(function(){var s={};defects.forEach(function(d){s[d.mat]=1});return Object.keys(s).length})()+"종")+'</div>'+tr+'<div class="cols"><div><h2>자재 재고 현황</h2><div class="card">'+g+'</div></div><div><h2>확인이 필요한 자재</h2><div class="card">'+al+'</div><h2>작업지시 현황</h2><div class="card">'+sr+'</div><h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div></div>'}
 
+/* 재고 실사 */
+var au=null,AH=["옵션번호","품번","품명","색상","사양","보관위치","단위","현재 재고","실사 수량"];
+function r3(x){return Math.round(x*1000)/1000}
+async function auditDown(btn){
+ btn.disabled=true;btn.textContent="만드는 중...";
+ try{await loadXlsx();await load();
+  var list=variants.map(function(v){var m=mat(v.material_id);return[v.id,String(m.code),m.name,v.color,v.spec,v.loc||m.loc||"",m.unit,v.stock,""]});
+  list.sort(function(a,b){return String(a[5]).localeCompare(String(b[5]))||a[1].localeCompare(b[1])||a[0]-b[0]});
+  var ws=XLSX.utils.aoa_to_sheet([AH].concat(list));
+  ws["!cols"]=[8,18,30,10,14,12,6,10,10].map(function(w){return{wch:w}});
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"실사");
+  var d=new Date();XLSX.writeFile(wb,"MERP_실사_"+ym(d)+"-"+("0"+d.getDate()).slice(-2)+".xlsx");say("실사용 엑셀을 내려받았습니다.");
+ }catch(err){say("내려받기 실패: "+err.message)}
+ btn.disabled=false;btn.textContent="1. 실사용 엑셀 내려받기"}
+/* 올린 값(옵션번호별)과 지금 재고를 비교 */
+function auditPlan(items){
+ var VI={};variants.forEach(function(v){VI[v.id]=v});
+ var errs=[],val={},touched={},moved=0;
+ items.forEach(function(it){
+  var v=VI[it.id];
+  if(!v){errs.push(it.row+"행: 없는 옵션번호입니다.");return}
+  if(String(mat(v.material_id).code).trim()!==it.code){errs.push(it.row+"행: 옵션번호와 품번이 맞지 않습니다.");return}
+  if(val[it.id]!==undefined){errs.push(it.row+"행: 같은 옵션번호가 두 번 있습니다.");return}
+  val[it.id]=it.qty;touched[v.material_id]=1;
+  if(it.old!==null&&r3(it.old-v.stock)!==0)moved++});
+ var vch=[],mch=[];
+ Object.keys(touched).forEach(function(k){
+  var m=mat(+k),vs=VM[k]||[];
+  var oldSum=r3(vs.reduce(function(a,v){return a+v.stock},0));
+  var newSum=r3(vs.reduce(function(a,v){return a+(val[v.id]!==undefined?val[v.id]:v.stock)},0));
+  if(oldSum!==r3(m.stock)&&vs.some(function(v){return val[v.id]===undefined})){errs.push(m.code+": 총수량("+n(m.stock)+")과 옵션 합계("+n(oldSum)+")가 다릅니다. 이 품번의 모든 줄에 실사 수량을 적어 주세요.");return}
+  vs.forEach(function(v){if(val[v.id]!==undefined&&r3(val[v.id]-v.stock)!==0)vch.push({id:v.id,m:m,v:v,to:val[v.id]})});
+  if(newSum!==r3(m.stock))mch.push({id:m.id,m:m,to:newSum})});
+ return{items:items,errs:errs,vch:vch,mch:mch,moved:moved,count:items.length}}
+async function auditRead(file){
+ say("파일을 읽는 중입니다...");
+ try{await loadXlsx();await load();
+  var wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),ws=wb.Sheets["실사"]||wb.Sheets[wb.SheetNames[0]];
+  var a=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+  var h=(a[0]||[]).map(function(x){return String(x).trim()}),c=AH.map(function(x){return h.indexOf(x)});
+  if(c[0]<0||c[1]<0||c[8]<0)throw new Error("실사용 엑셀이 아닙니다. 1번으로 받은 파일을 올려 주세요.");
+  var items=[],bad=[];
+  a.slice(1).forEach(function(r,i){
+   var t=String(r[c[8]]).replace(/,/g,"").trim();if(t==="")return;
+   var q=Number(t);if(!isFinite(q)||q<0){bad.push((i+2)+"행: 실사 수량 '"+t+"'은(는) 0 이상의 숫자가 아닙니다.");return}
+   var o=c[7]<0||r[c[7]]===""?null:Number(r[c[7]]);
+   items.push({row:i+2,id:Number(r[c[0]]),code:String(r[c[1]]).trim(),qty:q,old:o})});
+  au=auditPlan(items);au.errs=bad.concat(au.errs);draw();window.scrollTo(0,0);
+ }catch(err){say("파일 읽기 실패: "+err.message)}}
+async function auditApply(btn){
+ if(!au||au.errs.length)return;
+ if(!confirm("실사 수량을 반영할까요?\n옵션 "+au.vch.length+"줄, 품번 "+au.mch.length+"개의 재고가 바뀝니다."))return;
+ btn.disabled=true;var done=0;
+ try{await load();var p=auditPlan(au.items);if(p.errs.length){au=p;draw();return}
+  var jobs=p.vch.map(function(x){return["material_variants",x.id,x.to]}).concat(p.mch.map(function(x){return["materials",x.id,x.to]}));
+  for(var i=0;i<jobs.length;i++){var j=jobs[i];btn.textContent="반영 중... "+(i+1)+" / "+jobs.length;
+   var r=await sb.from(j[0]).update({stock:j[2]}).eq("id",j[1]).select("id");
+   if(r.error)throw r.error;if(!r.data.length)throw new Error("수정 권한이 없거나 항목이 없습니다.");done++}
+  au=null;await load();draw();say("실사 수량을 반영했습니다.");
+ }catch(err){
+  alert("반영이 중간에 멈췄습니다 ("+done+"건 반영됨).\n"+err.message+"\n같은 파일을 다시 올리면 남은 것만 반영됩니다.");
+  au=null;try{await load()}catch(e2){}draw()}}
+function vAudit(){
+ var h='<h2>재고 실사</h2><div class="card"><button class="btn" data-a="audown">1. 실사용 엑셀 내려받기</button><label style="margin-top:10px">2. 실사 수량을 적은 엑셀 올리기<input id="aufile" type="file" accept=".xlsx"></label>';
+ if(au){
+  if(au.errs.length)h+='<p><b>아래 문제를 고친 뒤 다시 올려 주세요. 아직 아무것도 바뀌지 않았습니다.</b></p>'+au.errs.slice(0,30).map(function(x){return '<div class="sub">'+e(x)+'</div>'}).join("")+(au.errs.length>30?'<div class="sub">외 '+(au.errs.length-30)+'건</div>':'');
+  else{
+   h+='<p><b>아직 반영 전입니다.</b> 적은 줄 '+au.count+'개 중 바뀌는 줄 '+au.vch.length+'개</p>';
+   if(au.moved)h+='<p><span class="pill w">주의</span> 엑셀을 받은 뒤 재고가 바뀐 줄이 '+au.moved+'개 있습니다. 반영하면 실사 수량으로 덮어씁니다.</p>';
+   var line=function(code,sub,from,to){var d=r3(to-from);return '<div class="row"><div><b>'+e(code)+'</b><div class="sub">'+e(sub)+'</div></div><div class="num">'+n(from)+' → '+n(to)+' ('+(d>0?'+':'')+n(d)+')</div></div>'};
+   var rows=au.vch.map(function(x){return line(x.m.code,[x.v.color||"색상 미입력",x.v.spec||"사양 미입력",x.v.loc||"위치 미정"].join(" / "),x.v.stock,x.to)});
+   var only=au.mch.filter(function(x){return!au.vch.some(function(y){return y.m.id==x.id})}).map(function(x){return line(x.m.code,"총수량 맞춤",x.m.stock,x.to)});
+   rows=rows.concat(only);
+   h+='<div style="max-height:360px;overflow:auto">'+(rows.join("")||'<div class="empty">바뀌는 수량이 없습니다.</div>')+'</div>';
+   if(au.vch.length||au.mch.length)h+='<button class="btn" data-a="auapply" style="margin-top:10px">3. 재고에 반영</button>'}
+  h+='<button class="btn s" data-a="aucancel" style="margin-top:8px">취소</button>'}
+ return h+'</div>'}
 function vStock(){
  var rows=mats.map(function(m){
   var low=m.stock<m.safe,vs=(VM[m.id]||[]);
@@ -172,7 +249,7 @@ function vStock(){
  }).join("")||'<div class="empty">등록된 자재가 없습니다.</div>';
  var mk=prods.map(function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'}).join("");
  var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
- return '<div class="cols"><div><h2>자재 재고</h2><div class="card">'+rows+'</div></div><div><h2>지금 재고로 만들 수 있는 수량</h2><div class="card">'+mk+'</div><h2>이번 달 발주 대비 입고</h2><div class="card">'+od+'</div><h2>자재 등록</h2><div class="card"><form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form></div></div></div>'}
+ return vAudit()+'<div class="cols"><div><h2>자재 재고</h2><div class="card">'+rows+'</div></div><div><h2>지금 재고로 만들 수 있는 수량</h2><div class="card">'+mk+'</div><h2>이번 달 발주 대비 입고</h2><div class="card">'+od+'</div><h2>자재 등록</h2><div class="card"><form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form></div></div></div>'}
 function vLoc(){
  var zs={};
  variants.forEach(function(v){
@@ -312,6 +389,9 @@ document.addEventListener("click",async function(ev){
  var bk=ev.target.closest("#bk");if(bk){await backup(bk);return}
  if(ev.target.closest("#lo")){await sb.auth.signOut();return}
  var b=ev.target.closest("[data-a]");if(!b)return;var a=b.dataset.a,id=+b.dataset.id;
+ if(a=="audown"){await auditDown(b);return}
+ if(a=="auapply"){await auditApply(b);return}
+ if(a=="aucancel"){au=null;draw();return}
  if(a=="endo"){owo=id;ewo=null;draw();return}
  if(a=="edit"){ewo=id;owo=null;draw();return}
  if(a=="xcl"){owo=null;ewo=null;draw();return}
@@ -329,7 +409,8 @@ document.addEventListener("click",async function(ev){
  if(a=="bdel")await run(sb.from("bom").delete().eq("product_id",bp).eq("mat_id",id),"BOM에서 자재를 뺐습니다.");
  if(a=="start")await woUpdate(id,{status:"in_progress"},"작업을 시작했습니다.",b);
  if(a=="done")await run(sb.from("work_orders").update({status:"done"}).eq("id",id),"완료 처리했고 자재를 차감했습니다.")});
-document.addEventListener("change",function(ev){if(ev.target.id=="bps"){bp=+ev.target.value;draw()}
+document.addEventListener("change",function(ev){if(ev.target.id=="aufile"){var f=ev.target.files[0];if(f)auditRead(f);return}
+ if(ev.target.id=="bps"){bp=+ev.target.value;draw()}
  if(ev.target.id=="tm"){tmat=+ev.target.value;draw()}});
 document.addEventListener("input",function(ev){
  var q=ev.target;if(!q.id||q.id.slice(-2)!="_q")return;var box=q.closest(".pk");if(!box)return;
