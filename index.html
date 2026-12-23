@@ -109,11 +109,11 @@ var orders=[];
 var receipts=[];
 var wos=[];
 var defects=[];
-var CUR=ym(new Date()),tmat=0,bp=1,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc"],o:true},{n:"BOM",k:["bom","bomlist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
+var CUR=ym(new Date()),tmat=0,bp=1,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:true},{n:"BOM",k:["bom","bomlist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
-var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["recv","입고"],["work","작업지시"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["bad","불량"]];
+var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["bad","불량"]];
 function $(i){return document.getElementById(i)}
 function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var MM={},PM={},VM={};
@@ -249,7 +249,7 @@ function vStock(){
  }).join("")||'<div class="empty">등록된 자재가 없습니다.</div>';
  var mk=prods.map(function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'}).join("");
  var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
- return vAudit()+'<div class="cols"><div><h2>자재 재고</h2><div class="card">'+rows+'</div></div><div><h2>지금 재고로 만들 수 있는 수량</h2><div class="card">'+mk+'</div><h2>이번 달 발주 대비 입고</h2><div class="card">'+od+'</div><h2>자재 등록</h2><div class="card"><form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form></div></div></div>'}
+ return '<div class="cols"><div><h2>자재 재고</h2><div class="card">'+rows+'</div></div><div><h2>지금 재고로 만들 수 있는 수량</h2><div class="card">'+mk+'</div><h2>이번 달 발주 대비 입고</h2><div class="card">'+od+'</div><h2>자재 등록</h2><div class="card"><form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form></div></div></div>'}
 function vLoc(){
  var zs={};
  variants.forEach(function(v){
@@ -320,7 +320,7 @@ function draw(){
   else if(g&&!g.o)s="";
   return s}).join("");
  $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,stock:vStock,recv:vRecv,work:vWork,bad:vBad})[tab]()+"</section>"}
+ $("app").innerHTML=(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,bad:vBad})[tab]()+"</section>"}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
