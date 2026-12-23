@@ -197,7 +197,7 @@ function vRecv(){
 var owo=null,ewo=null;
 function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function vWork(){
- var h=wos.slice().reverse().map(function(w){var p=prod(w.prod),b="",mq=w.made!=null?w.made:w.qty;
+ function card(w){var p=prod(w.prod),b="",mq=w.made!=null?w.made:w.qty;
   if(w.st=="planned")b+='<button class="btn s" data-a="start" data-id="'+w.id+'">시작</button>';
   if(w.st=="in_progress")b+='<button class="btn s" data-a="endo" data-id="'+w.id+'">종료</button>';
   b+='<button class="btn s" data-a="edit" data-id="'+w.id+'">수정</button><button class="btn s" data-a="wdel" data-id="'+w.id+'">삭제</button>';
@@ -205,8 +205,16 @@ function vWork(){
   var fm="";
   if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">종료 확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
-  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 종료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}).join("");
- return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div><button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div></div></div>'}
+  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 종료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}
+ function day(x){if(!x)return"날짜 없음";var d=new Date(x);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
+ function qtyOf(w){return w.made!=null?w.made:w.qty}
+ var open=wos.filter(function(w){return w.st!="done"}).reverse(),done=wos.filter(function(w){return w.st=="done"}).sort(function(a,b){return String(b.ea||"").localeCompare(String(a.ea||""))||b.id-a.id});
+ var h=open.map(card).join("")||'<div class="empty">대기 또는 진행 중인 작업이 없습니다.</div>';
+ var td=day(new Date()),days=[td],by={};by[td]=[];
+ done.forEach(function(w){var k=day(w.ea);if(!by[k]){by[k]=[];days.push(k)}by[k].push(w)});
+ var hist=days.map(function(k){var l=by[k],sum=l.reduce(function(a,w){return a+qtyOf(w)},0);
+  return '<h2>'+(k==td?"오늘 작업 ("+k+")":k)+' · '+l.length+'건 '+n(sum)+'개</h2><div class="card">'+(l.map(card).join("")||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>'}).join("");
+ return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div><button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
 
 function vBom(){
  if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
