@@ -122,7 +122,7 @@ function mat(id){var found=MM[id];return found||{id:id,code:String(id),name:"미
 function prod(id){return PM[id]}
 function n(x){return (Math.round(x*100)/100).toLocaleString("ko-KR")}
 function today(){var d=new Date();return ("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
-var tm;function say(t){var m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(tm);tm=setTimeout(function(){m.style.display="none"},2600)}
+var sayTimer;function say(t){var m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(sayTimer);sayTimer=setTimeout(function(){m.style.display="none"},2600)}
 function canMake(p){if(!p.bom.length)return 0;return Math.min.apply(null,p.bom.map(function(b){return Math.floor(mat(b[0]).stock/b[1])}))}
 function cn(code,name){return '<b>'+e(code||name)+'</b>'+(code&&name&&name!==code?'<div class="sub" style="font-size:14px">('+e(name)+')</div>':'')}
 function nz(x){return String(x||"").toUpperCase().replace(/[-\s]/g,"")}
@@ -195,7 +195,7 @@ function vRecv(){
  return '<div class="cols"><div><h2>자재 입고 등록</h2><div class="card"><form id="fr"><label>자재'+pk("rm","m","품번 검색")+'</label><div class="f2"><label>수량<input id="rq" type="number" min="1" step="any" required inputmode="decimal"></label><label>로트 번호<input id="rl" placeholder="선택"></label></div><button class="btn">입고 등록</button></form></div><h2>발주 등록</h2><div class="card">'+fo+'</div></div><div><h2>최근 입고</h2><div class="card">'+h+'</div></div></div>'}
 
 var owo=null,ewo=null;
-function tm(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function vWork(){
  var h=wos.slice().reverse().map(function(w){var p=prod(w.prod),b="",mq=w.made!=null?w.made:w.qty;
   if(w.st=="planned")b+='<button class="btn s" data-a="start" data-id="'+w.id+'">시작</button>';
@@ -205,7 +205,7 @@ function vWork(){
   var fm="";
   if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">종료 확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
-  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+tm(w.sa)+' · 종료 '+tm(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}).join("");
+  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 종료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}).join("");
  return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div><button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div></div></div>'}
 
 function vBom(){
@@ -251,9 +251,12 @@ async function getAllRows(table){
  if(total>step){var jobs=[];for(var a=step;a<total;a+=step)jobs.push(q(a));
   var rs=await Promise.all(jobs);rs.forEach(function(x){if(x.error)throw x.error;all=all.concat(x.data||[])})}
  return all}
+var loadSeq=0;
 async function load(){
+ var my=++loadSeq;
  var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants"];
  var d=await Promise.all(T.map(function(t){return getAllRows(t)}));
+ if(my!==loadSeq)return;
  variants=d[7].map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
  mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
  var bomByProduct=Object.create(null);
@@ -265,6 +268,14 @@ async function load(){
  defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
+async function woUpdate(wid,patch,ok,btn){
+ var label=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="처리 중..."}
+ var r=await sb.from("work_orders").update(patch).eq("id",wid).select().single();
+ if(r.error){say(r.error.message);if(btn){btn.disabled=false;btn.textContent=label}return false}
+ var x=r.data;wos.forEach(function(w){if(w.id==wid){w.st=x.status;w.sa=x.started_at;w.ea=x.ended_at;w.dm=x.done_month;w.made=x.made_qty==null?null:+x.made_qty}});
+ if(owo==wid)owo=null;draw();say(ok);
+ load().then(function(){var a=document.activeElement;if(!a||!/^(INPUT|SELECT)$/.test(a.tagName))draw()}).catch(function(err){say("불러오기 실패: "+err.message)});
+ return true}
 async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";
  if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 sb.auth.onAuthStateChange(function(ev,s){var u=s?s.user.id:null;if(u===uid&&ev!="INITIAL_SESSION")return;uid=u;start(s)});
@@ -288,7 +299,7 @@ document.addEventListener("click",async function(ev){
   if(!dr.error&&!dr.data.length){b.disabled=false;say("삭제되지 않았습니다. 화면을 새로고침해 주세요.");return}
   if(!await run(Promise.resolve(dr),"불량 기록을 삭제했습니다."))b.disabled=false;return}
  if(a=="bdel")await run(sb.from("bom").delete().eq("product_id",bp).eq("mat_id",id),"BOM에서 자재를 뺐습니다.");
- if(a=="start")await run(sb.from("work_orders").update({status:"in_progress"}).eq("id",id),"작업을 시작했습니다.");
+ if(a=="start")await woUpdate(id,{status:"in_progress"},"작업을 시작했습니다.",b);
  if(a=="done")await run(sb.from("work_orders").update({status:"done"}).eq("id",id),"완료 처리했고 자재를 차감했습니다.")});
 document.addEventListener("change",function(ev){if(ev.target.id=="bps"){bp=+ev.target.value;draw()}
  if(ev.target.id=="tm"){tmat=+ev.target.value;draw()}});
@@ -311,7 +322,7 @@ document.addEventListener("submit",async function(ev){
  ev.preventDefault();var id=ev.target.id;
  var pks=ev.target.querySelectorAll(".pk");for(var z=0;z<pks.length;z++){if(pks[z].querySelector("input[type=hidden]").value===""){say("품번을 검색해서 목록에서 골라 주세요.");return}}
  if(id=="fx"){var r=await sb.auth.signInWithPassword({email:$("lx_e").value.trim(),password:$("lx_p").value});if(r.error)say("로그인 실패: "+r.error.message+(r.error.status?" ("+r.error.status+")":""));return}
- if(id=="fwe"){var wi=+ev.target.dataset.id;if(await run(sb.from("work_orders").update({status:"done",made_qty:+ev.target.elements.mq.value}).eq("id",wi),"종료 처리했고 자재를 차감했습니다.")){owo=null;draw()}return}
+ if(id=="fwe"){var wi=+ev.target.dataset.id;await woUpdate(wi,{status:"done",made_qty:+ev.target.elements.mq.value},"종료 처리했고 자재를 차감했습니다.",ev.target.querySelector("button"));return}
  if(id=="fwx"){var wj=+ev.target.dataset.id,el=ev.target.elements,u={qty:+el.q.value,due:el.d.value||null};if(el.mq)u.made_qty=+el.mq.value;if(await run(sb.from("work_orders").update(u).eq("id",wj),"수정했습니다.")){ewo=null;draw()}return}
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}await run(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),"입고 등록: "+m.code+" +"+n(q))}
  if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}await run(sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null}),"작업지시를 등록했습니다.")}
