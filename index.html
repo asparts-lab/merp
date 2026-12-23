@@ -163,17 +163,6 @@ function vDash(){
 /* 재고 실사 */
 var au=null,AH=["옵션번호","품번","품명","색상","사양","보관위치","단위","현재 재고","실사 수량"];
 function r3(x){return Math.round(x*1000)/1000}
-async function auditDown(btn){
- btn.disabled=true;btn.textContent="만드는 중...";
- try{await loadXlsx();await load();
-  var list=variants.map(function(v){var m=mat(v.material_id);return[v.id,String(m.code),m.name,v.color,v.spec,v.loc||m.loc||"",m.unit,v.stock,""]});
-  list.sort(function(a,b){return String(a[5]).localeCompare(String(b[5]))||a[1].localeCompare(b[1])||a[0]-b[0]});
-  var ws=XLSX.utils.aoa_to_sheet([AH].concat(list));
-  ws["!cols"]=[8,18,30,10,14,12,6,10,10].map(function(w){return{wch:w}});
-  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"실사");
-  var d=new Date();XLSX.writeFile(wb,"MERP_실사_"+ym(d)+"-"+("0"+d.getDate()).slice(-2)+".xlsx");say("실사용 엑셀을 내려받았습니다.");
- }catch(err){say("내려받기 실패: "+err.message)}
- btn.disabled=false;btn.textContent="1. 실사용 엑셀 내려받기"}
 /* 올린 값(옵션번호별)과 지금 재고를 비교 */
 function auditPlan(items){
  var VI={};variants.forEach(function(v){VI[v.id]=v});
@@ -200,7 +189,7 @@ async function auditRead(file){
   var wb=XLSX.read(await file.arrayBuffer(),{type:"array"}),ws=wb.Sheets["실사"]||wb.Sheets[wb.SheetNames[0]];
   var a=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
   var h=(a[0]||[]).map(function(x){return String(x).trim()}),c=AH.map(function(x){return h.indexOf(x)});
-  if(c[0]<0||c[1]<0||c[8]<0)throw new Error("실사용 엑셀이 아닙니다. 1번으로 받은 파일을 올려 주세요.");
+  if(c[0]<0||c[1]<0||c[8]<0)throw new Error("실사용 엑셀이 아닙니다. 실사표 파일을 올려 주세요.");
   var items=[],bad=[];
   a.slice(1).forEach(function(r,i){
    var t=String(r[c[8]]).replace(/,/g,"").trim();if(t==="")return;
@@ -223,7 +212,7 @@ async function auditApply(btn){
   alert("반영이 중간에 멈췄습니다 ("+done+"건 반영됨).\n"+err.message+"\n같은 파일을 다시 올리면 남은 것만 반영됩니다.");
   au=null;try{await load()}catch(e2){}draw()}}
 function vAudit(){
- var h='<h2>재고 실사</h2><div class="card"><button class="btn" data-a="audown">1. 실사용 엑셀 내려받기</button><label style="margin-top:10px">2. 실사 수량을 적은 엑셀 올리기<input id="aufile" type="file" accept=".xlsx"></label>';
+ var h='<h2>재고 실사</h2><div class="card"><label>실사 수량을 적은 엑셀 올리기<input id="aufile" type="file" accept=".xlsx"></label>';
  if(au){
   if(au.errs.length)h+='<p><b>아래 문제를 고친 뒤 다시 올려 주세요. 아직 아무것도 바뀌지 않았습니다.</b></p>'+au.errs.slice(0,30).map(function(x){return '<div class="sub">'+e(x)+'</div>'}).join("")+(au.errs.length>30?'<div class="sub">외 '+(au.errs.length-30)+'건</div>':'');
   else{
@@ -234,7 +223,7 @@ function vAudit(){
    var only=au.mch.filter(function(x){return!au.vch.some(function(y){return y.m.id==x.id})}).map(function(x){return line(x.m.code,"총수량 맞춤",x.m.stock,x.to)});
    rows=rows.concat(only);
    h+='<div style="max-height:360px;overflow:auto">'+(rows.join("")||'<div class="empty">바뀌는 수량이 없습니다.</div>')+'</div>';
-   if(au.vch.length||au.mch.length)h+='<button class="btn" data-a="auapply" style="margin-top:10px">3. 재고에 반영</button>'}
+   if(au.vch.length||au.mch.length)h+='<button class="btn" data-a="auapply" style="margin-top:10px">재고에 반영</button>'}
   h+='<button class="btn s" data-a="aucancel" style="margin-top:8px">취소</button>'}
  return h+'</div>'}
 function vStock(){
@@ -389,7 +378,6 @@ document.addEventListener("click",async function(ev){
  var bk=ev.target.closest("#bk");if(bk){await backup(bk);return}
  if(ev.target.closest("#lo")){await sb.auth.signOut();return}
  var b=ev.target.closest("[data-a]");if(!b)return;var a=b.dataset.a,id=+b.dataset.id;
- if(a=="audown"){await auditDown(b);return}
  if(a=="auapply"){await auditApply(b);return}
  if(a=="aucancel"){au=null;draw();return}
  if(a=="endo"){owo=id;ewo=null;draw();return}
