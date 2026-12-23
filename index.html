@@ -225,7 +225,7 @@ function vBomList(){
  return '<h2>전체 제품 BOM 리스트</h2><div class="card" style="overflow-x:auto"><table class="tb" style="min-width:560px"><tr><th>제품</th><th>자재 코드</th><th>자재명</th><th>1개당 소요량</th><th>현재고</th><th>구성 가능</th></tr>'+rows+'</table></div>'}
 
 function vBad(){
- var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'</div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
+ var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'<div><button class="btn s" data-a="ddel" data-id="'+d.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
  return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재'+pk("bw","m","자재 품번 검색")+'</label><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
 
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
@@ -262,7 +262,7 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,made:x.made_qty==null?null:+x.made_qty,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}});buildIdx()}
+ defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";
@@ -282,6 +282,11 @@ document.addEventListener("click",async function(ev){
   b.disabled=true;var res=await sb.from("receipts").delete().eq("id",id).select();
   if(!res.error&&!res.data.length){b.disabled=false;say("삭제되지 않았습니다. 화면을 새로고침해 주세요.");return}
   if(!await run(Promise.resolve(res),"입고를 삭제했습니다."))b.disabled=false;return}
+ if(a=="ddel"){var df=defects.filter(function(x){return x.id==id})[0];if(!df)return;var dmat=mat(df.mat);
+  if(!confirm("이 불량 기록을 삭제할까요?\n"+dmat.code+" "+n(df.qty)+" "+dmat.unit+"\n삭제하면 수량이 재고로 돌아갑니다."))return;
+  b.disabled=true;var dr=await sb.from("defects").delete().eq("id",id).select();
+  if(!dr.error&&!dr.data.length){b.disabled=false;say("삭제되지 않았습니다. 화면을 새로고침해 주세요.");return}
+  if(!await run(Promise.resolve(dr),"불량 기록을 삭제했습니다."))b.disabled=false;return}
  if(a=="bdel")await run(sb.from("bom").delete().eq("product_id",bp).eq("mat_id",id),"BOM에서 자재를 뺐습니다.");
  if(a=="start")await run(sb.from("work_orders").update({status:"in_progress"}).eq("id",id),"작업을 시작했습니다.");
  if(a=="done")await run(sb.from("work_orders").update({status:"done"}).eq("id",id),"완료 처리했고 자재를 차감했습니다.")});
