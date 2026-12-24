@@ -271,7 +271,7 @@ function vWork(){
   var fm="";
   if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
-  return '<div class="row"><div><b>#'+w.id+' '+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}
+  return '<div class="row" id="wo'+w.id+'"><div><b>'+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}
  function day(x){if(!x)return"날짜 없음";var d=new Date(x);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
  function qtyOf(w){return w.made!=null?w.made:w.qty}
  var open=wos.filter(function(w){return w.st!="done"}).reverse(),done=wos.filter(function(w){return w.st=="done"}).sort(function(a,b){return String(b.ea||"").localeCompare(String(a.ea||""))||b.id-a.id});
@@ -346,8 +346,10 @@ async function woUpdate(wid,patch,ok,btn){
  var label=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="처리 중..."}
  var r=await sb.from("work_orders").update(patch).eq("id",wid).select().single();
  if(r.error){say(r.error.message);if(btn){btn.disabled=false;btn.textContent=label}return false}
- var x=r.data;wos.forEach(function(w){if(w.id==wid){w.st=x.status;w.sa=x.started_at;w.ea=x.ended_at;w.dm=x.done_month;w.made=x.made_qty==null?null:+x.made_qty}});
+ var x=r.data,again=await sb.from("work_orders").select("*").eq("id",wid).single();if(!again.error&&again.data)x=again.data;
+ wos.forEach(function(w){if(w.id==wid){w.st=x.status;w.sa=x.started_at;w.ea=x.ended_at||(x.status=="done"?new Date().toISOString():null);w.dm=x.done_month;w.made=x.made_qty==null?null:+x.made_qty}});
  if(owo==wid)owo=null;draw();say(ok);
+ if(x.status=="done"){var el=$("wo"+wid);if(el)el.scrollIntoView({block:"center"})}
  load().then(function(){var a=document.activeElement;if(!a||!/^(INPUT|SELECT)$/.test(a.tagName))draw()}).catch(function(err){say("불러오기 실패: "+err.message)});
  return true}
 var XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
