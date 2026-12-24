@@ -299,11 +299,30 @@ function vBom(){
  var fa=avail.length?'<form id="fba"><label>자재'+pk("am","a","자재 품번 검색")+'</label><label>제품 1개당 필요 수량<input id="aq" type="number" min="0.001" step="any" required inputmode="decimal"></label><button class="btn">BOM에 추가</button></form>':'<div class="empty">모든 자재가 이미 등록되어 있습니다.</div>';
  return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).code)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
 
+var blq="",blm="p",blim=30;
+function blHit(code,name){var t=nz(blq),raw=blq.trim().toUpperCase();return !t||nz(code).indexOf(t)>=0||String(name||"").toUpperCase().indexOf(raw)>=0}
+function blItem(code,name,info,body,open){return '<details class="material-group"'+(open?' open':'')+'><summary><div style="padding-right:28px">'+cn(code,name)+'<div class="sub">'+info+'</div></div></summary><div class="mg-detail">'+body+'</div></details>'}
+function blLine(code,name,sub,right){return '<div class="row"><div>'+cn(code,name)+'<div class="sub">'+sub+'</div></div><div class="num">'+right+'</div></div>'}
+function blResults(){
+ var list,make;
+ if(blm=="p"){
+  list=prods.filter(function(p){return blHit(p.code,p.name)});
+  make=function(p){return blItem(p.code,p.name,'자재 '+p.bom.length+'개 · 생산 가능 '+n(canMake(p))+'개',p.bom.map(function(b){var m=mat(b[0]);return blLine(m.code,m.name,'현재고 '+n(m.stock)+' '+e(m.unit),n(b[1])+' '+e(m.unit))}).join("")||'<div class="empty">등록된 자재가 없습니다.</div>',list.length==1)};
+ }else{
+  if(!nz(blq))return '<div class="empty">자재 품번이나 품명을 입력하면, 그 자재를 쓰는 제품이 나옵니다.</div>';
+  var use={};prods.forEach(function(p){p.bom.forEach(function(b){(use[b[0]]=use[b[0]]||[]).push([p,b[1]])})});
+  list=mats.filter(function(m){return use[m.id]&&blHit(m.code,m.name)});
+  make=function(m){var u=use[m.id];return blItem(m.code,m.name,'쓰는 제품 '+u.length+'개 · 현재고 '+n(m.stock)+' '+e(m.unit),u.map(function(x){return blLine(x[0].code,x[0].name,'1개당 소요량',n(x[1])+' '+e(m.unit))}).join(""),list.length==1)};
+ }
+ if(!list.length)return '<div class="empty">'+(blm=="p"?"검색 결과가 없습니다.":"이 검색어의 자재를 쓰는 제품이 없습니다.")+'</div>';
+ return '<div class="sub">'+n(list.length)+'개</div>'+list.slice(0,blim).map(make).join("")+(list.length>blim?'<button class="btn s" data-blmore="1" style="margin-top:10px">더 보기 ('+n(list.length-blim)+'개 남음)</button>':'')}
 function vBomList(){
- var rows=prods.map(function(p){
-  if(!p.bom.length)return '<tr><th class="hl"><b>'+e(p.code||"품번 없음")+'</b><div class="sub">('+e(p.name)+')</div></th><td colspan="5" style="text-align:left">등록된 자재가 없습니다.</td></tr>';
-  return p.bom.map(function(b,i){var m=mat(b[0]);return '<tr>'+(i?'':'<th class="hl" rowspan="'+p.bom.length+'">'+e(p.code||p.name)+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">생산 가능 '+n(canMake(p))+'개</div></th>')+'<td>'+e(m.code)+'</td><td style="text-align:left">'+e(m.name)+'</td><td>'+n(b[1])+' '+m.unit+'</td><td>'+n(m.stock)+' '+m.unit+'</td><td>'+n(Math.floor(m.stock/b[1]))+'개</td></tr>'}).join("")}).join("");
- return '<h2>전체 제품 BOM 리스트</h2><div class="card" style="overflow-x:auto"><table class="tb" style="min-width:560px"><tr><th>제품</th><th>자재 코드</th><th>자재명</th><th>1개당 소요량</th><th>현재고</th><th>구성 가능</th></tr>'+rows+'</table></div>'}
+ var mode=function(k,t){return '<button type="button" class="btn'+(blm==k?'':' s')+'" data-blm="'+k+'">'+t+'</button>'};
+ return '<h2>BOM 리스트</h2><div class="card"><div style="display:flex;gap:8px;margin-bottom:8px">'+mode("p","제품으로 찾기")+mode("m","자재로 찾기")+'</div><input id="blq" autocomplete="off" placeholder="'+(blm=="p"?"제품":"자재")+' 품번·품명 검색" value="'+e(blq)+'"><div id="blres" style="margin-top:8px">'+blResults()+'</div></div>'}
+document.addEventListener("input",function(ev){if(ev.target.id=="blq"){blq=ev.target.value;blim=30;$("blres").innerHTML=blResults()}});
+document.addEventListener("click",function(ev){
+ var m=ev.target.closest("[data-blm]");if(m){blm=m.dataset.blm;blq="";blim=30;draw();return}
+ if(ev.target.closest("[data-blmore]")){blim+=30;$("blres").innerHTML=blResults()}});
 
 function vBad(){
  var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'<div><button class="btn s" data-a="ddel" data-id="'+d.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
