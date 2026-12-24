@@ -264,8 +264,9 @@ var owo=null,ewo=null;
 function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 var LINES=[1,2,3,4,5,6,7].map(function(i){return i+"라인"});
 function lineList(){var ls=LINES.slice();wos.forEach(function(w){if(w.line&&ls.indexOf(w.line)<0)ls.push(w.line)});return ls}
-function lineFields(cur,req){return '<label>라인<select name="line"'+(req?' required':'')+'><option value="">'+(req?'라인을 고르세요':'선택 안 함')+'</option>'+lineList().map(function(x){return '<option value="'+e(x)+'"'+(x===cur?' selected':'')+'>'+e(x)+'</option>'}).join("")+'</select></label>'}
-function lineOf(el){return el.line.value||null}
+function lineFields(cur,req){return '<div class="lnbox"><label>라인<input name="line" maxlength="30" autocomplete="off" placeholder="직접 입력하거나 아래에서 선택" value="'+e(cur||"")+'"'+(req?' required':'')+'></label><div style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px">'+lineList().map(function(x){return '<button type="button" class="btn s" data-ln="'+e(x)+'">'+e(x)+'</button>'}).join("")+'</div></div>'}
+function lineOf(el){var v=el.line.value.trim();return /^\d+$/.test(v)?Number(v)+"라인":v||null}
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-ln]");if(b)b.closest(".lnbox").querySelector("input").value=b.dataset.ln});
 function byLine(list,card){return lineList().concat([""]).map(function(k){var l=list.filter(function(w){return(w.line||"")===k});if(!l.length)return"";
   return '<div style="margin-top:12px;padding:6px 8px;background:var(--hl);border-radius:6px"><b>'+e(k||"라인 미지정")+'</b> · '+l.length+'건</div>'+l.map(card).join("")}).join("")}
 function vWork(){
