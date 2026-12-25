@@ -109,11 +109,11 @@ var orders=[];
 var receipts=[];
 var wos=[];
 var defects=[];
-var CUR=ym(new Date()),tmat=0,bp=1,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:true},{n:"BOM",k:["bom","bomlist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
+var CUR=ym(new Date()),tmat=0,bp=1,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:true},{n:"BOM",k:["bom","bomlist"],o:true},{n:"작업지시",k:["work","workhist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
-var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["bad","불량"]];
+var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["bad","불량"]];
 function $(i){return document.getElementById(i)}
 function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var MM={},PM={},VM={};
@@ -269,7 +269,7 @@ function lineOf(el){var v=el.line.value.trim();return /^\d+$/.test(v)?Number(v)+
 document.addEventListener("click",function(ev){var b=ev.target.closest("[data-ln]");if(b)b.closest(".lnbox").querySelector("input").value=b.dataset.ln});
 function byLine(list,card){return lineList().concat([""]).map(function(k){var l=list.filter(function(w){return(w.line||"")===k});if(!l.length)return"";
   return '<div style="margin-top:12px;padding:6px 8px;background:var(--hl);border-radius:6px"><b>'+e(k||"라인 미지정")+'</b> · '+l.length+'건</div>'+l.map(card).join("")}).join("")}
-function vWork(){
+function vWork(pastOnly){
  function card(w){var p=prod(w.prod),b="",mq=w.made!=null?w.made:w.qty;
   if(w.st=="planned")b+='<button class="btn s" data-a="start" data-id="'+w.id+'">시작</button>';
   if(w.st=="in_progress")b+='<button class="btn s" data-a="endo" data-id="'+w.id+'">완료</button>';
@@ -295,8 +295,8 @@ function vWork(){
    if(raw&&!((t&&nz(p.code||"").indexOf(t)>=0)||String(p.name||"").toUpperCase().indexOf(raw)>=0))return;
    var k=day(w.ea);if(!by[k]){by[k]=[];days.push(k)}by[k].push(w)});
   return days.map(function(k){return '<details class="dt" data-day="'+k+'"'+(raw||whopen[k]?' open':'')+'><summary><span style="flex:1">'+k+' · '+total(by[k])+'</span></summary><div class="card">'+byLine(by[k],card)+'</div></details>'}).join("")||'<div class="empty">'+(raw?'검색 결과가 없습니다.':'이 달의 지난 작업이 없습니다.')+'</div>'};
- var hist='<h2>오늘 작업 ('+td+') · '+total(today)+'</h2><div class="card">'+(byLine(today,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>'
-  +'<h2>지난 작업</h2><div class="card"><label>월 선택<select id="whm">'+opts+'</select></label><input id="whq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(whq)+'" style="margin-top:8px"></div><div id="whres">'+whHtml()+'</div>';
+ var hist='<h2>오늘 작업 ('+td+') · '+total(today)+'</h2><div class="card">'+(byLine(today,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>';
+ if(pastOnly)return '<h2>지난 작업</h2><div class="card"><label>월 선택<select id="whm">'+opts+'</select></label><input id="whq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(whq)+'" style="margin-top:8px"></div><div id="whres">'+whHtml()+'</div>';
  return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
 
 document.addEventListener("input",function(ev){if(ev.target.id=="whq"){whq=ev.target.value;$("whres").innerHTML=whHtml()}});
@@ -349,7 +349,7 @@ function draw(){
   else if(g&&!g.o)s="";
   return s}).join("");
  $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,bad:vBad})[tab]()+"</section>"}
+ $("app").innerHTML=(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},bad:vBad})[tab]()+"</section>"}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
