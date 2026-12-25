@@ -15,7 +15,7 @@ html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;padding-bottom:76px}
 header{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--top);color:#fff}
-header h1{font-size:17px;margin:0;font-weight:500}
+header h1{font-size:17px;margin:0;font-weight:500;cursor:pointer}
 .tag{font-size:12px;background:rgba(255,255,255,.2);color:#fff;padding:2px 8px;border-radius:3px;margin-left:auto}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--side);padding-bottom:env(safe-area-inset-bottom,0px);z-index:5}
 nav button{flex:1;border:0;background:none;color:#aab4c3;font:inherit;font-size:12px;padding:12px 2px;cursor:pointer;border-top:3px solid transparent}
@@ -169,6 +169,11 @@ function vDash(){
 function goStock(ev){var r=ev.target.closest("[data-go]");if(!r)return;ev.preventDefault();stf=r.dataset.go;stq="";stlim=10;tab="stock";var G=grp(tab);if(G)G.o=true;draw();window.scrollTo(0,0)}
 document.addEventListener("click",goStock);
 document.addEventListener("keydown",function(ev){if(ev.key=="Enter"||ev.key==" ")goStock(ev)});
+
+/* 상단 제목(PC는 왼쪽 위 DAUN MERP)을 누르면 대시보드로 */
+document.addEventListener("click",function(ev){if($("app").style.display=="none")return;
+ var t=ev.target,brand=t.id=="nav"&&getComputedStyle(t,"::before").content.indexOf("DAUN")>=0&&ev.clientY-t.getBoundingClientRect().top<=52;
+ if(t.id!="ttl"&&!brand)return;tab="dash";draw();window.scrollTo(0,0)});
 
 /* 재고 실사 */
 var au=null,AH=["옵션번호","품번","품명","색상","사양","보관위치","단위","현재 재고","실사 수량"];
