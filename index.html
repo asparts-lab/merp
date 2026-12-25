@@ -245,8 +245,8 @@ function stHit(code,name,q){var t=nz(q),raw=q.trim().toUpperCase();return !raw||
 function stMore(list,lim,make,attr,empty){return '<div class="sub">'+n(list.length)+'개</div>'+(list.slice(0,lim).map(make).join("")||'<div class="empty">'+empty+'</div>')+(list.length>lim?'<button type="button" class="btn s" '+attr+'="1" style="margin-top:10px;width:100%">더 보기 ('+n(list.length-lim)+'개 남음)</button>':'')}
 function stList(){var l=mats.filter(function(m){return(stf=="all"||(stf=="has"?m.stock>0:m.stock<=0))&&stHit(m.code,m.name,stq)});
  return stMore(l,stlim,stRow,"data-stmore",mats.length?"검색 결과가 없습니다.":"등록된 자재가 없습니다.")}
-function mkList(){var l=prods.filter(function(p){return stHit(p.code||"",p.name,mkq)});
- return stMore(l,mklim,function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'},"data-mkmore","검색 결과가 없습니다.")}
+function mkList(){var l=prods.filter(function(p){return stHit(p.code||"",p.name,mkq)&&canMake(p)>0});
+ return stMore(l,mklim,function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'},"data-mkmore",mkq.trim()?"검색 결과가 없거나 지금 만들 수 있는 수량이 0개입니다.":"지금 재고로 만들 수 있는 제품이 없습니다.")}
 function vStock(){
  var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
  function fold(k,t,body){return '<details class="dt" data-st="'+k+'"'+(stopen[k]?' open':'')+'><summary><span style="flex:1">'+t+'</span></summary><div class="card">'+body+'</div></details>'}
