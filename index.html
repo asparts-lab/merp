@@ -377,10 +377,10 @@ function vBom(){
  var p=prod(bp)||prods[0];bp=p.id;
  var mk=canMake(p),lim=p.bom.slice().sort(function(a,b){return Math.floor(mat(a[0]).stock/a[1])-Math.floor(mat(b[0]).stock/b[1])})[0];
  var avail=mats.filter(function(m){return !p.bom.some(function(b){return b[0]==m.id})});
- var sel=pk("bps","p","완제품 품번 검색",p.id,(p.code||p.name)+(p.code?" ("+p.name+")":""),"bps");
+ var sel=pk("bps","p","완제품 품번 검색",p.id,"","bps");
  var rows=p.bom.map(function(b){var m=mat(b[0]),c=Math.floor(m.stock/b[1]);return '<div class="row"><div><b>'+e(m.code)+'</b>'+(lim&&lim[0]==m.id?'<span class="pill w">병목</span>':'')+'<div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">현재고 '+n(m.stock)+m.unit+' · '+n(c)+'개분</div></div><div class="num">'+n(b[1])+' '+m.unit+'<div><button class="btn s" data-a="bdel" data-id="'+m.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">등록된 자재가 없습니다. 오른쪽에서 추가하세요.</div>';
  var fa=avail.length?'<form id="fba"><label>자재'+pk("am","a","자재 품번 검색")+'</label><label>제품 1개당 필요 수량<input id="aq" type="number" min="0.001" step="any" required inputmode="decimal"></label><button class="btn">BOM에 추가</button></form>':'<div class="empty">모든 자재가 이미 등록되어 있습니다.</div>';
- return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).code)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
+ return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div style="margin:10px 0 0">'+cn(p.code,p.name)+'</div><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).code)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
 
 var blq="",blm="p",blim=30;
 function blHit(code,name){var t=nz(blq),raw=blq.trim().toUpperCase();return !t||nz(code).indexOf(t)>=0||String(name||"").toUpperCase().indexOf(raw)>=0}
