@@ -349,7 +349,7 @@ function rpBook(day,list){
  lines.forEach(function(ln){var l=list.filter(function(w){return(w.line||"라인 미지정")==ln}),cnt=Math.max(4,l.length);
   box("A"+r+":A"+(r+cnt-1));box("B"+r+":B"+(r+cnt-1),ln);
   for(var i=0;i<cnt;i++,r++){var w=l[i],pr=w?prod(w.prod):null;ws.getRow(r).height=23;
-   box("C"+r+":D"+r,pr?pr.code||pr.name:"",11);box("E"+r,pr?pr.name:"",7);box("F"+r);box("G"+r,w?w.qty:"");
+   box("C"+r+":D"+r,pr?pr.code||pr.name:"",11);box("E"+r);box("F"+r);box("G"+r,w?w.qty:"");
    var tm=w&&w.sa?rpTime(w.sa)+"~"+rpTime(w.ea):"",mq=w&&w.st=="done"?(w.made!=null?w.made:w.qty):"";
    box("H"+r,tm);box("I"+r);box("J"+r,mq);box("K"+r);
    if(w)sumQ+=w.qty;if(mq!==""){sumM+=mq;hasM=true}}});
