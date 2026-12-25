@@ -231,8 +231,8 @@ function vAudit(){
    if(au.vch.length||au.mch.length)h+='<button class="btn" data-a="auapply" style="margin-top:10px">재고에 반영</button>'}
   h+='<button class="btn s" data-a="aucancel" style="margin-top:8px">취소</button>'}
  return h+'</div>'}
-function vStock(){
- var rows=mats.map(function(m){
+var stq="",stf="all",stlim=30,mkq="",mklim=30,stopen={};
+function stRow(m){
   var low=m.stock<m.safe,vs=(VM[m.id]||[]);
   var locs=vs.map(function(v){return v.loc||"위치 미정"}).filter(function(x,i,a){return a.indexOf(x)==i});
   var locText=locs.length?locs.join(", "):(m.loc||"위치 미정");
@@ -240,10 +240,27 @@ function vStock(){
    return '<div class="row" style="padding:8px 0"><div><b>'+e(v.color||"색상 미입력")+' / '+e(v.spec||"사양 미입력")+'</b><div class="sub">보관위치: '+e(v.loc||"위치 미정")+'</div></div><div class="num">'+n(v.stock)+' '+e(m.unit)+'</div></div>';
   }).join(""):'<div class="empty">등록된 옵션 재고가 없습니다.</div>';
   return '<details class="material-group"><summary><div class="mg-main"><div><b>'+e(m.code)+'</b>'+(low?'<span class="pill w">부족</span>':'')+'<div class="sub" style="font-size:14px">('+e(m.name)+')</div></div><div class="mg-total"><b>'+n(m.stock)+' '+e(m.unit)+'</b></div></div></summary><div class="mg-detail">'+detail+'</div></details>';
- }).join("")||'<div class="empty">등록된 자재가 없습니다.</div>';
- var mk=prods.map(function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'}).join("");
+}
+function stHit(code,name,q){var t=nz(q),raw=q.trim().toUpperCase();return !raw||(t&&nz(code).indexOf(t)>=0)||String(name||"").toUpperCase().indexOf(raw)>=0}
+function stMore(list,lim,make,attr,empty){return '<div class="sub">'+n(list.length)+'개</div>'+(list.slice(0,lim).map(make).join("")||'<div class="empty">'+empty+'</div>')+(list.length>lim?'<button type="button" class="btn s" '+attr+'="1" style="margin-top:10px;width:100%">더 보기 ('+n(list.length-lim)+'개 남음)</button>':'')}
+function stList(){var l=mats.filter(function(m){return(stf=="all"||(stf=="has"?m.stock>0:m.stock<=0))&&stHit(m.code,m.name,stq)});
+ return stMore(l,stlim,stRow,"data-stmore",mats.length?"검색 결과가 없습니다.":"등록된 자재가 없습니다.")}
+function mkList(){var l=prods.filter(function(p){return stHit(p.code||"",p.name,mkq)});
+ return stMore(l,mklim,function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'},"data-mkmore","검색 결과가 없습니다.")}
+function vStock(){
  var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
- return '<div class="cols"><div><h2>자재 재고</h2><div class="card">'+rows+'</div></div><div><h2>지금 재고로 만들 수 있는 수량</h2><div class="card">'+mk+'</div><h2>이번 달 발주 대비 입고</h2><div class="card">'+od+'</div><h2>자재 등록</h2><div class="card"><form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form></div></div></div>'}
+ function fold(k,t,body){return '<details class="dt" data-st="'+k+'"'+(stopen[k]?' open':'')+'><summary><span style="flex:1">'+t+'</span></summary><div class="card">'+body+'</div></details>'}
+ var fb=[["all","전체"],["has","재고 있음"],["zero","재고 0"]].map(function(f){return '<button type="button" class="btn'+(stf==f[0]?'':' s')+'" data-stf="'+f[0]+'" aria-pressed="'+(stf==f[0])+'" style="flex:1">'+f[1]+'</button>'}).join("");
+ return '<div class="cols"><div><h2>자재 재고</h2><div class="card"><input id="stq" autocomplete="off" placeholder="품번·품명 검색" value="'+e(stq)+'"><div style="display:flex;gap:6px;margin:8px 0">'+fb+'</div><div id="stres">'+stList()+'</div></div></div><div>'
+  +fold("mk","지금 재고로 만들 수 있는 수량",'<input id="mkq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(mkq)+'" style="margin-bottom:8px"><div id="mkres">'+mkList()+'</div>')
+  +fold("od","이번 달 발주 대비 입고",od||'<div class="empty">이번 달 발주가 없습니다.</div>')
+  +fold("fm","자재 등록",'<form id="fm"><label>자재 코드<input id="fm_c" required></label><label>자재명<input id="fm_n" required></label><div class="f2"><label>단위<input id="fm_u" placeholder="EA"></label><label>안전재고<input id="fm_s" type="number" min="0" step="any"></label></div><label>보관 위치<input id="fm_l" placeholder="예: A구역 1-1"></label><button class="btn">자재 등록</button></form>')+'</div></div>'}
+document.addEventListener("input",function(ev){var id=ev.target.id;if(id=="stq"){stq=ev.target.value;stlim=30;$("stres").innerHTML=stList()}else if(id=="mkq"){mkq=ev.target.value;mklim=30;$("mkres").innerHTML=mkList()}});
+document.addEventListener("click",function(ev){
+ var f=ev.target.closest("[data-stf]");if(f){stf=f.dataset.stf;stlim=30;draw();return}
+ if(ev.target.closest("[data-stmore]")){stlim+=30;$("stres").innerHTML=stList()}
+ else if(ev.target.closest("[data-mkmore]")){mklim+=30;$("mkres").innerHTML=mkList()}});
+document.addEventListener("toggle",function(ev){var d=ev.target;if(d.dataset&&d.dataset.st)stopen[d.dataset.st]=d.open},true);
 function vLoc(){
  var zs={};
  variants.forEach(function(v){
