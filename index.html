@@ -175,6 +175,11 @@ document.addEventListener("click",function(ev){if($("app").style.display=="none"
  var t=ev.target,brand=t.id=="nav"&&getComputedStyle(t,"::before").content.indexOf("DAUN")>=0&&ev.clientY-t.getBoundingClientRect().top<=52;
  if(t.id!="ttl"&&!brand)return;tab="dash";draw();window.scrollTo(0,0)});
 
+/* 만들 수 있는 수량의 제품을 누르면 BOM 관리로 */
+function goBom(ev){var r=ev.target.closest("[data-bom]");if(!r)return;ev.preventDefault();bp=+r.dataset.bom;tab="bom";var G=grp(tab);if(G)G.o=true;draw();window.scrollTo(0,0)}
+document.addEventListener("click",goBom);
+document.addEventListener("keydown",function(ev){if(ev.key=="Enter"||ev.key==" ")goBom(ev)});
+
 /* 재고 실사 */
 var au=null,AH=["옵션번호","품번","품명","색상","사양","보관위치","단위","현재 재고","실사 수량"];
 function r3(x){return Math.round(x*1000)/1000}
@@ -256,7 +261,7 @@ function stMore(list,lim,make,attr,empty){return '<div class="sub">'+n(list.leng
 function stList(){var l=mats.filter(function(m){return(stf=="all"||(stf=="has"?m.stock>0:m.stock<=0))&&stHit(m.code,m.name,stq)});
  return stMore(l,stlim,stRow,"data-stmore",mats.length?"검색 결과가 없습니다.":"등록된 자재가 없습니다.")}
 function mkList(){var l=prods.filter(function(p){return stHit(p.code||"",p.name,mkq)&&canMake(p)>0});
- return stMore(l,mklim,function(p){return '<div class="row"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개</div></div>'},"data-mkmore",mkq.trim()?"검색 결과가 없거나 지금 만들 수 있는 수량이 0개입니다.":"지금 재고로 만들 수 있는 제품이 없습니다.")}
+ return stMore(l,mklim,function(p){return '<div class="row" data-bom="'+p.id+'" role="button" tabindex="0" style="cursor:pointer"><div>'+(p.code?'<b>'+e(p.code)+'</b><div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'<b>'+e(p.name)+'</b>')+'</div><div class="num">'+n(canMake(p))+' 개 ›</div></div>'},"data-mkmore",mkq.trim()?"검색 결과가 없거나 지금 만들 수 있는 수량이 0개입니다.":"지금 재고로 만들 수 있는 제품이 없습니다.")}
 function vStock(){
  var od=orders.filter(function(o){return o.month==CUR}).map(function(o){var m=mat(o.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+o.month+' 발주 '+n(o.qty)+m.unit+'</div></div><div class="num">'+n(o.got)+' / '+n(o.qty)+'</div><div class="bar'+(o.got<o.qty?' low':'')+'"><i style="width:'+Math.min(100,o.got/o.qty*100)+'%"></i></div></div>'}).join("");
  function fold(k,t,body){return '<details class="dt" data-st="'+k+'"'+(stopen[k]?' open':'')+'><summary><span style="flex:1">'+t+'</span></summary><div class="card">'+body+'</div></details>'}
