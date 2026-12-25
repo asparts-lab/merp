@@ -80,6 +80,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 @media (min-width:768px){.kpis{grid-template-columns:repeat(4,1fr)}.dns{grid-template-columns:repeat(3,1fr)}}
 @media (min-width:768px){
  body{padding:0 0 0 188px}
+ body.out{padding-left:0}
  header{padding:14px 24px}
  nav{top:0;right:auto;width:188px;flex-direction:column;padding-top:60px}
  nav::before{content:"DAUN MERP";position:absolute;top:0;left:0;right:0;height:52px;display:flex;align-items:center;padding-left:18px;color:#fff;font-weight:700;letter-spacing:.04em;background:rgba(0,0,0,.2)}
@@ -495,7 +496,7 @@ async function backup(btn){
   XLSX.writeFile(wb,"MERP_백업_"+day+".xlsx");say("백업 파일을 내려받았습니다.");
  }catch(err){say("백업 실패: "+err.message)}
  btn.disabled=false;btn.textContent="백업"}
-async function start(s){$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
+async function start(s){document.body.classList.toggle("out",!s);$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
  if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 function saveEmail(v){try{if(v)localStorage.setItem("merp_email",v);else localStorage.removeItem("merp_email")}catch(x){}}
 try{var se=localStorage.getItem("merp_email");if(se){$("lx_e").value=se;$("lx_save").checked=true}}catch(x){}
