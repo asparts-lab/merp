@@ -146,7 +146,7 @@ function vDash(){
  function kp(l,v,s,w){return '<div class="card"><div class="sub">'+l+'</div><div class="big'+(w?' w':'')+'">'+v+'</div><div class="sub">'+s+'</div></div>'}
  var mx=Math.max.apply(null,mats.map(function(m){return Math.max(m.stock,m.safe)}));
  var inS=mats.filter(function(m){return m.stock>0}).length,ze=mats.length-inS,tt=mats.length||1;
- var g=[["전체 자재",mats.length,100],["재고 있음",inS,inS/tt*100],["재고 없음 (0)",ze,ze/tt*100]].map(function(x){return '<div class="row"><b>'+x[0]+'</b><div class="num">'+n(x[1])+' 종</div><div class="bar'+(x[0].indexOf("없음")>=0?' low':'')+'"><i style="width:'+x[2]+'%"></i></div></div>'}).join("");
+ var g=[["전체 자재",mats.length,100,"all"],["재고 있음",inS,inS/tt*100,"has"],["재고 없음 (0)",ze,ze/tt*100,"zero"]].map(function(x){return '<div class="row" data-go="'+x[3]+'" role="button" tabindex="0" style="cursor:pointer"><b>'+x[0]+'</b><div class="num">'+n(x[1])+' 종 ›</div><div class="bar'+(x[0].indexOf("없음")>=0?' low':'')+'"><i style="width:'+x[2]+'%"></i></div></div>'}).join("");
  var al=sh.map(function(m){return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">안전재고 '+n(m.safe)+m.unit+' 기준</div></div><div class="num" style="color:var(--wn)">'+n(m.safe-m.stock)+' '+m.unit+' 부족</div></div>'}).join("")||'<div class="empty">부족한 자재가 없습니다.</div>';
  var tot=wos.length||1,sr=[["대기","planned"],["진행 중","in_progress"],["완료","done"]].map(function(s){return '<div class="row"><b>'+s[0]+'</b><div class="num">'+ct[s[1]]+' 건</div><div class="bar"><i style="width:'+ct[s[1]]/tot*100+'%"></i></div></div>'}).join("");
  var why={};defects.forEach(function(d){var r=d.why||"사유 없음";why[r]=(why[r]||0)+1});
@@ -164,6 +164,11 @@ function vDash(){
  var dn='<div class="dns">'+dnc("발주 입고율",oq?Math.round(og/oq*100):0,"var(--ac)",[["입고",n(og)],["발주",n(oq)]])+dnc("작업지시 완료율",Math.round(ct.done/(wos.length||1)*100),"var(--ok)",[["대기",ct.planned+"건"],["진행 중",ct.in_progress+"건"],["완료",ct.done+"건"]])+dnc("재고 충족률",(mats.length?Math.round(okc/mats.length*100):0),sh.length?"var(--wn)":"var(--ok)",[["정상",okc+"종"],["부족",sh.length+"종"]])+'</div>';
 
  return dn+'<div class="kpis" style="margin-top:12px">'+kp("부족 자재",sh.length+" 종","전체 "+mats.length+"종 중",sh.length>0)+kp("진행 중 작업",ct.in_progress+" 건","대기 "+ct.planned+"건 · 완료 "+ct.done+"건")+kp("발주 입고율",(oq?Math.round(og/oq*100):0)+"%",n(og)+" / "+n(oq)+" 입고",og<oq)+kp("자재 불량",defects.length+" 건","해당 자재 "+(function(){var s={};defects.forEach(function(d){s[d.mat]=1});return Object.keys(s).length})()+"종")+'</div>'+tr+'<div class="cols"><div><h2>자재 재고 현황</h2><div class="card">'+g+'</div></div><div><h2>확인이 필요한 자재</h2><div class="card">'+al+'</div><h2>작업지시 현황</h2><div class="card">'+sr+'</div><h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div></div>'}
+
+/* 대시보드 재고 줄을 누르면 자재현황으로 */
+function goStock(ev){var r=ev.target.closest("[data-go]");if(!r)return;ev.preventDefault();stf=r.dataset.go;stq="";stlim=10;tab="stock";var G=grp(tab);if(G)G.o=true;draw();window.scrollTo(0,0)}
+document.addEventListener("click",goStock);
+document.addEventListener("keydown",function(ev){if(ev.key=="Enter"||ev.key==" ")goStock(ev)});
 
 /* 재고 실사 */
 var au=null,AH=["옵션번호","품번","품명","색상","사양","보관위치","단위","현재 재고","실사 수량"];
