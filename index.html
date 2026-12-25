@@ -260,7 +260,7 @@ function vRecv(){
  var h=receipts.slice().reverse().map(function(r){var m=mat(r.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+r.at+(r.lot?' · 로트 '+e(r.lot):'')+'</div></div><div class="num">+'+n(r.qty)+' '+m.unit+'<div><button class="btn s" data-a="rdel" data-id="'+r.id+'">삭제</button></div></div></div>'}).join("");
  return '<div class="cols"><div><h2>자재 입고 등록</h2><div class="card"><form id="fr"><label>자재'+pk("rm","m","품번 검색")+'</label><div class="f2"><label>수량<input id="rq" type="number" min="1" step="any" required inputmode="decimal"></label><label>로트 번호<input id="rl" placeholder="선택"></label></div><button class="btn">입고 등록</button></form></div><h2>발주 등록</h2><div class="card">'+fo+'</div></div><div><h2>최근 입고</h2><div class="card">'+h+'</div></div></div>'}
 
-var owo=null,ewo=null;
+var owo=null,ewo=null,whm=CUR,whq="",whopen={},whHtml=null;
 function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 var LINES=[1,2,3,4,5,6,7].map(function(i){return i+"라인"});
 function lineList(){var ls=LINES.slice();wos.forEach(function(w){if(w.line&&ls.indexOf(w.line)<0)ls.push(w.line)});return ls}
@@ -283,11 +283,25 @@ function vWork(){
  function qtyOf(w){return w.made!=null?w.made:w.qty}
  var open=wos.filter(function(w){return w.st!="done"}).reverse(),done=wos.filter(function(w){return w.st=="done"}).sort(function(a,b){return String(b.ea||"").localeCompare(String(a.ea||""))||b.id-a.id});
  var h=byLine(open,card)||'<div class="empty">대기 또는 진행 중인 작업이 없습니다.</div>';
- var td=day(new Date()),days=[td],by={};by[td]=[];
- done.forEach(function(w){var k=day(w.ea);if(!by[k]){by[k]=[];days.push(k)}by[k].push(w)});
- var hist=days.map(function(k){var l=by[k],sum=l.reduce(function(a,w){return a+qtyOf(w)},0);
-  return '<h2>'+(k==td?"오늘 작업 ("+k+")":k)+' · '+l.length+'건 '+n(sum)+'개</h2><div class="card">'+(byLine(l,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>'}).join("");
+ var td=day(new Date()),today=done.filter(function(w){return day(w.ea)==td}),past=done.filter(function(w){return day(w.ea)!=td});
+ function total(l){return l.length+'건 '+n(l.reduce(function(a,w){return a+qtyOf(w)},0))+'개'}
+ function monOf(w){return w.ea?day(w.ea).slice(0,7):"none"}
+ var months=[CUR];past.forEach(function(w){var k=monOf(w);if(months.indexOf(k)<0)months.push(k)});
+ months.sort().reverse();if(months.indexOf(whm)<0)whm=CUR;
+ var opts=months.map(function(k){return '<option value="'+k+'"'+(k==whm?' selected':'')+'>'+(k=="none"?"날짜 없음":k.slice(0,4)+"년 "+Number(k.slice(5))+"월")+'</option>'}).join("");
+ whHtml=function(){
+  var t=nz(whq),raw=whq.trim().toUpperCase(),days=[],by={};
+  past.forEach(function(w){if(monOf(w)!=whm)return;var p=prod(w.prod);
+   if(raw&&!((t&&nz(p.code||"").indexOf(t)>=0)||String(p.name||"").toUpperCase().indexOf(raw)>=0))return;
+   var k=day(w.ea);if(!by[k]){by[k]=[];days.push(k)}by[k].push(w)});
+  return days.map(function(k){return '<details class="dt" data-day="'+k+'"'+(raw||whopen[k]?' open':'')+'><summary><span style="flex:1">'+k+' · '+total(by[k])+'</span></summary><div class="card">'+byLine(by[k],card)+'</div></details>'}).join("")||'<div class="empty">'+(raw?'검색 결과가 없습니다.':'이 달의 지난 작업이 없습니다.')+'</div>'};
+ var hist='<h2>오늘 작업 ('+td+') · '+total(today)+'</h2><div class="card">'+(byLine(today,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>'
+  +'<h2>지난 작업</h2><div class="card"><label>월 선택<select id="whm">'+opts+'</select></label><input id="whq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(whq)+'" style="margin-top:8px"></div><div id="whres">'+whHtml()+'</div>';
  return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div></div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
+
+document.addEventListener("input",function(ev){if(ev.target.id=="whq"){whq=ev.target.value;$("whres").innerHTML=whHtml()}});
+document.addEventListener("change",function(ev){if(ev.target.id=="whm"){whm=ev.target.value;$("whres").innerHTML=whHtml()}});
+document.addEventListener("toggle",function(ev){var d=ev.target;if(d.dataset&&d.dataset.day&&!whq.trim())whopen[d.dataset.day]=d.open},true);
 
 function vBom(){
  if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
