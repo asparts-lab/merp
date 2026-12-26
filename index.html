@@ -174,10 +174,10 @@ function vDash(){
  var pv=pm.map(function(mo){var s=0;wos.forEach(function(w){if(w.st=="done"&&(w.dm||CUR)==mo)s+=(w.made!=null?w.made:w.qty)});return s});
  var ps=pv.reduce(function(a,b){return a+b},0);
  var tr='<div class="cols"><div><h2>월별 발주량 추이</h2><div class="card">'+ms+vc(tv,tl)+'</div></div><div><h2>종합 생산량 (최근 6개월)</h2><div class="card"><div class="big">'+n(ps)+' 개</div><div class="sub">완료 처리한 작업지시 기준</div>'+vc(pv,tl)+'</div></div></div>';
- var okc=mats.length-sh.length;
- var dn='<div class="dns">'+dnc("발주 입고율",oq?Math.round(og/oq*100):0,"var(--ac)",[["입고",n(og)],["발주",n(oq)]])+dnc("작업지시 완료율",Math.round(ct.done/(wos.length||1)*100),"var(--ok)",[["대기",ct.planned+"건"],["진행 중",ct.in_progress+"건"],["완료",ct.done+"건"]])+dnc("재고 충족률",(mats.length?Math.round(okc/mats.length*100):0),sh.length?"var(--wn)":"var(--ok)",[["정상",okc+"종"],["부족",sh.length+"종"]])+'</div>';
+ var stockCard='<div class="card"><div class="sub" style="margin-bottom:8px">자재 재고 현황</div><div class="dc"><div class="dn" style="--p:'+Math.round(inS/tt*100)+';--c:var(--ok)"><b>'+Math.round(inS/tt*100)+'%</b></div><div class="dl">'+[["전체 자재",mats.length,"all"],["재고 있음",inS,"has"],["재고 0",ze,"zero"]].map(function(x){return '<div data-go="'+x[2]+'" role="button" tabindex="0" style="cursor:pointer;padding:7px 0"><span>'+x[0]+'</span><b>'+n(x[1])+'종 ›</b></div>'}).join("")+'</div></div></div>';
+ var dn='<div class="dns">'+dnc("발주 입고율",oq?Math.round(og/oq*100):0,"var(--ac)",[["입고",n(og)],["발주",n(oq)]])+dnc("작업지시 완료율",Math.round(ct.done/(wos.length||1)*100),"var(--ok)",[["대기",ct.planned+"건"],["진행 중",ct.in_progress+"건"],["완료",ct.done+"건"]])+stockCard+'</div>';
 
- return dn+'<div class="kpis" style="margin-top:12px">'+kp("부족 자재",sh.length+" 종","전체 "+mats.length+"종 중",sh.length>0)+kp("진행 중 작업",ct.in_progress+" 건","대기 "+ct.planned+"건 · 완료 "+ct.done+"건")+kp("발주 입고율",(oq?Math.round(og/oq*100):0)+"%",n(og)+" / "+n(oq)+" 입고",og<oq)+kp("자재 불량",defects.length+" 건","해당 자재 "+(function(){var s={};defects.forEach(function(d){s[d.mat]=1});return Object.keys(s).length})()+"종")+'</div>'+tr+'<div class="cols"><div><h2>자재 재고 현황</h2><div class="card">'+g+'</div></div><div><h2>확인이 필요한 자재</h2><div class="card">'+al+'</div><h2>작업지시 현황</h2><div class="card">'+sr+'</div><h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div></div>'}
+ return dn+'<div style="margin-top:12px">'+tr+'<h2>불량 사유별 건수</h2><div class="card">'+wh+'</div></div>'}
 
 /* 대시보드 재고 줄을 누르면 자재현황으로 */
 function goStock(ev){var r=ev.target.closest("[data-go]");if(!r)return;ev.preventDefault();stf=r.dataset.go;stq="";stlim=10;tab="stock";var G=grp(tab);if(G)G.o=true;draw();window.scrollTo(0,0)}
