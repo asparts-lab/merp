@@ -106,7 +106,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
  #login{max-width:none;margin:0;padding:0}
  #login .lgbox{display:grid;grid-template-columns:1.1fr 1fr;min-height:100vh;margin:0;padding:0;border-radius:0;background:var(--sf)}
  #login .lghead{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;margin:0;padding:0 8%;background:linear-gradient(160deg,#0f2a47,#185fa5)}
- #login .lghead svg{width:260px!important;max-width:100%!important;margin:0 0 14px!important}
+ #login .lghead svg{width:260px!important;max-width:100%!important;margin:0 0 14px -7px!important}
  #login .lghead h2{font-size:30px}
  #login .lghead p{font-size:16px}
  #login .lgcard{align-self:center;justify-self:center;width:100%;max-width:400px;border:0;box-shadow:none;box-sizing:border-box}
@@ -290,19 +290,33 @@ document.addEventListener("click",function(ev){
  if(ev.target.closest("[data-stmore]")){stlim+=10;$("stres").innerHTML=stList()}
  else if(ev.target.closest("[data-mkmore]")){mklim+=30;$("mkres").innerHTML=mkList()}});
 document.addEventListener("toggle",function(ev){var d=ev.target;if(d.dataset&&d.dataset.st)stopen[d.dataset.st]=d.open},true);
-function vLoc(){
- var zs={};
+var lq="",lopen={},llim={};
+function locGroups(){
+ var q=lq.trim().toLowerCase(),zs={};
  variants.forEach(function(v){
   var m=mat(v.material_id);if(!m)return;
   var z=v.loc||"위치 미정";
+  if(q&&[m.code,m.name,z,v.color,v.spec].join(" ").toLowerCase().indexOf(q)<0)return;
   (zs[z]=zs[z]||[]).push({m:m,v:v});
  });
- var lh=Object.keys(zs).sort().map(function(z){
-  var items=zs[z].map(function(x){
-   return '<div class="row"><div>'+cn(x.m.code,x.m.name)+'<div class="sub">'+e(x.v.color||"색상 미입력")+' / '+e(x.v.spec||"사양 미입력")+'</div></div><div class="num">'+n(x.v.stock)+' '+e(x.m.unit)+'</div></div>';
-  }).join("");
-  return '<h2>'+e(z)+'</h2><div class="card">'+items+'</div>';
- }).join("")||'<div class="empty">등록된 보관 위치가 없습니다.</div>';
+ return zs}
+function locRows(z,list){
+ var max=llim[z]||50;
+ return list.slice(0,max).map(function(x){
+  return '<div class="row"><div>'+cn(x.m.code,x.m.name)+'<div class="sub">'+e(x.v.color||"색상 미입력")+' / '+e(x.v.spec||"사양 미입력")+'</div></div><div class="num">'+n(x.v.stock)+' '+e(x.m.unit)+'</div></div>';
+ }).join("")+(list.length>max?'<button type="button" class="btn s" data-lmore="'+e(z)+'" style="width:100%">더 보기 ('+n(list.length-max)+'개 남음)</button>':'')}
+function locList(){
+ var zs=locGroups(),keys=Object.keys(zs).sort(function(a,b){return (a=="위치 미정")-(b=="위치 미정")||a.localeCompare(b,"ko",{numeric:true})});
+ var total=keys.reduce(function(t,z){return t+zs[z].length},0),all=lq.trim()&&total<=30;
+ if(!keys.length)return '<div class="empty">'+(lq.trim()?"검색 결과가 없습니다.":"등록된 보관 위치가 없습니다.")+'</div>';
+ return '<div class="sub" style="margin:8px 0">위치 '+n(keys.length)+'곳 · '+n(total)+'줄</div>'+keys.map(function(z){
+  var open=all||lopen[z];
+  return '<details class="dt" data-loc="'+e(z)+'"'+(open?' open':'')+'><summary><span style="flex:1">'+e(z)+' · '+n(zs[z].length)+'개</span></summary><div class="card">'+(open?locRows(z,zs[z]):'')+'</div></details>'}).join("")}
+document.addEventListener("input",function(ev){if(ev.target.id=="lq"){lq=ev.target.value;llim={};$("lres").innerHTML=locList()}});
+document.addEventListener("toggle",function(ev){var d=ev.target;if(!d.dataset||d.dataset.loc===undefined)return;var z=d.dataset.loc;if(!lq.trim())lopen[z]=d.open;var c=d.querySelector(".card");if(d.open&&!c.innerHTML)c.innerHTML=locRows(z,locGroups()[z]||[])},true);
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-lmore]");if(!b)return;var z=b.dataset.lmore;llim[z]=(llim[z]||50)+50;b.closest(".card").innerHTML=locRows(z,locGroups()[z]||[])});
+function vLoc(){
+ var lh='<input id="lq" autocomplete="off" placeholder="품번·품명·위치 검색" value="'+e(lq)+'"><div id="lres">'+locList()+'</div>';
  var fl='<form id="fl"><label>자재'+pk("lm","m","품번 검색")+'</label><label>새 보관 위치<input id="lv" placeholder="예: A구역 2-1" required></label><button class="btn">위치 변경</button></form>';
  return '<div class="cols"><div>'+lh+'</div><div><h2>보관 위치 변경</h2><div class="card">'+fl+'</div></div></div>'}
 
