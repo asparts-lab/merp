@@ -325,6 +325,38 @@ function vRecv(){
  var h=receipts.slice().reverse().map(function(r){var m=mat(r.mat);return '<div class="row"><div>'+cn(m.code,m.name)+'<div class="sub">'+r.at+(r.lot?' · 로트 '+e(r.lot):'')+'</div></div><div class="num">+'+n(r.qty)+' '+m.unit+'<div><button class="btn s" data-a="rdel" data-id="'+r.id+'">삭제</button></div></div></div>'}).join("");
  return '<div class="cols"><div><h2>자재 입고 등록</h2><div class="card"><form id="fr"><label>자재'+pk("rm","m","품번 검색")+'</label><div class="f2"><label>수량<input id="rq" type="number" min="1" step="any" required inputmode="decimal"></label><label>로트 번호<input id="rl" placeholder="선택"></label></div><button class="btn">입고 등록</button></form></div><h2>발주 등록</h2><div class="card">'+fo+'</div></div><div><h2>최근 입고</h2><div class="card">'+h+'</div></div></div>'}
 
+var DTYPES=["색상","미성형","BURR","긁힘","GAS자국","수축","이물질","파손","W/LINE","융착","크랙","보스불량"],dfo=null,dfm=null,dft="",dfq=1,dfv=null,bfv=null;
+function vOpts(mid){return variants.filter(function(v){return v.material_id==mid&&v.color.trim()!="불량"&&v.spec.trim()!="불량"})}
+function vName(v){return [v.color,v.spec].filter(function(x){return x.trim()}).join(" ")}
+function vText(id){var v=variants.filter(function(x){return x.id==id})[0];return v?[vName(v),v.loc].filter(Boolean).join(" · "):""}
+/* 완제품 품번 끝 글자가 색상과 딱 하나만 맞으면 미리 선택 */
+function vGuess(mid,p){var o=vOpts(mid);if(o.length==1)return o[0].id;
+ var c=String(p&&p.code||"").trim().toUpperCase(),hit=o.filter(function(v){var t=v.color.trim().split(" ")[0].toUpperCase();return t.length>=2&&c.slice(-t.length)==t});
+ return hit.length==1?hit[0].id:null}
+function vChips(mid,sel,attr){var o=vOpts(mid);if(o.length<2)return"";
+ var seen={},lab=o.map(function(v){return (vName(v)||"위치 "+(v.loc||"미정"))+(vName(v)&&v.loc?"|"+v.loc:"")});
+ return '<div class="sub">어느 재고에서 뺄까요?</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px">'+o.map(function(v,i){
+  var dup=lab.filter(function(x){return x==lab[i]}).length>1;seen[lab[i]]=(seen[lab[i]]||0)+1;
+  var head=(vName(v)||"위치 "+(v.loc||"미정"))+(dup?" ("+seen[lab[i]]+"번)":""),tail=(vName(v)?"위치 "+(v.loc||"미정")+" · ":"")+"재고 "+n(v.stock);
+  return chip(attr,v.id,e(head)+'<br><small>'+e(tail)+'</small>',sel==v.id)}).join("")+'</div>'}
+function pickOne(b){[].forEach.call(b.parentNode.children,function(x){var on=x===b;x.classList.toggle("s",!on);x.setAttribute("aria-pressed",on)})}
+function woBad(id){return defects.filter(function(d){return d.wo==id})}
+function chip(attr,val,label,on){return '<button type="button" class="btn'+(on?'':' s')+'" '+attr+'="'+e(val)+'" aria-pressed="'+on+'">'+label+'</button>'}
+function badForm(w,p){
+ var wrap='display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px',h='<div style="grid-column:1/-1;margin-top:8px">';
+ if(!p.bom.length)return h+'<div class="empty">이 제품은 BOM에 자재가 없어 불량을 적을 수 없습니다.</div></div>';
+ h+='<form id="fdw" data-id="'+w.id+'"><div class="sub">불량 난 자재</div><div style="'+wrap+'">'+p.bom.map(function(b){var m=mat(b[0]);return chip("data-dm",m.id,e(m.code)+'<br><small>'+e(m.name)+'</small>',dfm==m.id)}).join("")+'</div>'+(dfm?vChips(dfm,dfv,"data-dv"):"");
+ h+='<div class="sub">불량 유형</div><div style="'+wrap+'">'+DTYPES.map(function(t){return chip("data-dt",t,e(t),dft==t)}).join("")+'</div>';
+ h+='<label>수량<input id="dfq" type="number" min="0.001" step="any" inputmode="decimal" value="'+e(dfq)+'" required></label><div style="display:flex;gap:8px"><button class="btn">불량 저장</button><button type="button" class="btn s" data-a="xcl">닫기</button></div></form>';
+ h+=woBad(w.id).map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><div class="sub">'+e([d.why||"사유 없음",vText(d.v)].filter(Boolean).join(" · "))+'</div></div><div class="num">'+n(d.qty)+' '+e(m.unit)+'<div><button type="button" class="btn s" data-a="ddel" data-id="'+d.id+'">삭제</button></div></div></div>'}).join("");
+ return h+'</div>'}
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-dm],[data-dt],[data-dv],[data-bv],.pki");if(!b)return;
+ if(b.classList.contains("pki")){if(b.closest("#fb")){var mid=+b.dataset.v;bfv=vGuess(mid,null);$("bwv").innerHTML=vChips(mid,bfv,"data-bv")}return}
+ if(b.dataset.dm){dfm=+b.dataset.dm;var w=wos.filter(function(x){return x.id==dfo})[0];dfv=vGuess(dfm,w&&prod(w.prod));draw();return}
+ if(b.dataset.dt)dft=b.dataset.dt;else if(b.dataset.dv)dfv=+b.dataset.dv;else bfv=+b.dataset.bv;
+ pickOne(b)});
+document.addEventListener("input",function(ev){if(ev.target.id=="bw_q"){bfv=null;$("bwv").innerHTML=""}});
+document.addEventListener("input",function(ev){if(ev.target.id=="dfq")dfq=ev.target.value});
 var owo=null,ewo=null,whm=CUR,whq="",whopen={},whHtml=null;
 function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 var LINES=[1,2,3,4,5,6,7].map(function(i){return i+"라인"});
@@ -338,12 +370,15 @@ function vWork(pastOnly){
  function card(w){var p=prod(w.prod),b="",mq=w.made!=null?w.made:w.qty;
   if(w.st=="planned")b+='<button class="btn s" data-a="start" data-id="'+w.id+'">시작</button>';
   if(w.st=="in_progress")b+='<button class="btn s" data-a="endo" data-id="'+w.id+'">완료</button>';
+  if(w.st!="planned")b+='<button class="btn s" data-a="dfo" data-id="'+w.id+'">+ 불량</button>';
   b+='<button class="btn s" data-a="edit" data-id="'+w.id+'">수정</button><button class="btn s" data-a="wdel" data-id="'+w.id+'">삭제</button>';
   var sub=n(w.qty)+'개 목표'+(w.st=="done"?' · 실제 '+n(mq)+'개'+(mq<w.qty?' <span class="pill w">미달 '+n(w.qty-mq)+'</span>':''):'')+' · 납기 '+(w.due||"-");
+  var bq=woBad(w.id).reduce(function(a,d){return a+d.qty},0);if(bq)sub+=' <span class="pill w">불량 '+n(bq)+'</span>';
   var fm="";
   if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+''+lineFields(w.line)+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
-  return '<div class="row" id="wo'+w.id+'"><div><b>'+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div></div><div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:flex-start">'+b+'</div>'+fm+'</div>'}
+  if(dfo==w.id)fm=badForm(w,p);
+  return '<div class="row" id="wo'+w.id+'"><div><b>'+e(p.code||p.name)+'</b><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div></div><div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">'+b+'</div>'+fm+'</div>'}
  function day(x){if(!x)return"날짜 없음";var d=new Date(x);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
  function qtyOf(w){return w.made!=null?w.made:w.qty}
  var open=wos.filter(function(w){return w.st!="done"}).reverse(),done=wos.filter(function(w){return w.st=="done"}).sort(function(a,b){return String(b.ea||"").localeCompare(String(a.ea||""))||b.id-a.id});
@@ -388,19 +423,21 @@ function rpBook(day,list){
  box("H4:K4","주간");box("A4:A5","구분");box("B4:B5","라인명");box("C4:D5","품번");box("E4:E5","품명");box("F4:F5","사양");box("G4:G5","생산\n계획수량");
  box("H5","실작업시간",9);box("I5","인원",9);box("J5","생산수량",9);box("K5","불량\n수량",9);
  var lines=LINES.slice();list.forEach(function(w){var k=w.line||"라인 미지정";if(lines.indexOf(k)<0)lines.push(k)});
- var r=6,sumQ=0,sumM=0,hasM=false;
+ var r=6,sumQ=0,sumM=0,sumB=0,hasM=false;
  lines.forEach(function(ln){var l=list.filter(function(w){return(w.line||"라인 미지정")==ln}),cnt=Math.max(4,l.length);
   box("A"+r+":A"+(r+cnt-1));box("B"+r+":B"+(r+cnt-1),ln);
   for(var i=0;i<cnt;i++,r++){var w=l[i],pr=w?prod(w.prod):null;ws.getRow(r).height=23;
    box("C"+r+":D"+r,pr?pr.code||pr.name:"",11);box("E"+r);box("F"+r);box("G"+r,w?w.qty:"");
    var tm=w&&w.sa?rpTime(w.sa)+"~"+rpTime(w.ea):"",mq=w&&w.st=="done"?(w.made!=null?w.made:w.qty):"";
-   box("H"+r,tm);box("I"+r);box("J"+r,mq);box("K"+r);
+   var bq=w?woBad(w.id).reduce(function(a,d){return a+d.qty},0):0;sumB+=bq;
+   box("H"+r,tm);box("I"+r);box("J"+r,mq);box("K"+r,bq||"");
    if(w)sumQ+=w.qty;if(mq!==""){sumM+=mq;hasM=true}}});
  var last=r-1;ws.getRow(r).height=23;box("A"+r+":F"+r,"소 계");["H","I"].forEach(function(c){box(c+r)});
- [["G",list.length?sumQ:""],["J",hasM?sumM:""],["K",""]].forEach(function(x){box(x[0]+r);ws.getCell(x[0]+r).value={formula:'IF(COUNT('+x[0]+'6:'+x[0]+last+')=0,"",SUM('+x[0]+'6:'+x[0]+last+'))',result:x[1]}});
+ [["G",list.length?sumQ:""],["J",hasM?sumM:""],["K",sumB||""]].forEach(function(x){box(x[0]+r);ws.getCell(x[0]+r).value={formula:'IF(COUNT('+x[0]+'6:'+x[0]+last+')=0,"",SUM('+x[0]+'6:'+x[0]+last+'))',result:x[1]}});
  r++;box("A"+r+":G"+r,"불량 내역",11);box("H"+r+":K"+r,"특기 사항",11);ws.getRow(r).height=23;r++;
  box("A"+r,"순번");box("B"+r,"라인");box("C"+r+":D"+r,"품번");box("E"+r+":F"+r,"불량 유형");box("G"+r,"수량");box("H"+r+":K"+r);ws.getRow(r).height=23;r++;
- for(var i=1;i<=13;i++,r++){ws.getRow(r).height=23;box("A"+r,i);box("B"+r);box("C"+r+":D"+r);box("E"+r+":F"+r);box("G"+r);box("H"+r+":K"+r,"",10,"left");
+ var bads=[],bk={};list.forEach(function(w){woBad(w.id).forEach(function(d){var ln=w.line||"라인 미지정",k=ln+"|"+d.mat+"|"+d.why;if(!bk[k]){bk[k]={ln:ln,code:mat(d.mat).code,why:d.why||"",qty:0};bads.push(bk[k])}bk[k].qty=r3(bk[k].qty+d.qty)})});
+ for(var i=1,cntB=Math.max(13,bads.length);i<=cntB;i++,r++){var bd1=bads[i-1];ws.getRow(r).height=23;box("A"+r,i);box("B"+r,bd1?bd1.ln:"");box("C"+r+":D"+r,bd1?bd1.code:"",11);box("E"+r+":F"+r,bd1?bd1.why:"");box("G"+r,bd1?bd1.qty:"");box("H"+r+":K"+r,"",10,"left");
   ws.getCell("E"+r).dataValidation={type:"list",allowBlank:true,showErrorMessage:false,formulae:['"색상,미성형,BURR,긁힘,GAS자국,수축,이물질,파손,W/LINE,융착,크랙,보스불량"']}}
  for(var y=4;y<=last+1;y++){var c=ws.getCell("H"+y),bd=Object.assign({},c.border);bd.left={style:"medium"};c.border=bd}
  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,printArea:"A1:K"+(r-1),margins:{left:.25,right:.25,top:.35,bottom:.35,header:0,footer:0}};
@@ -450,9 +487,10 @@ document.addEventListener("click",function(ev){
  var m=ev.target.closest("[data-blm]");if(m){blm=m.dataset.blm;blq="";blim=30;draw();return}
  if(ev.target.closest("[data-blmore]")){blim+=30;$("blres").innerHTML=blResults()}});
 
+function woName(id){var w=wos.filter(function(x){return x.id==id})[0];if(!w)return"";var p=prod(w.prod);return ' · 작업지시 '+e((w.line?w.line+" ":"")+(p.code||p.name))}
 function vBad(){
- var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'<div><button class="btn s" data-a="ddel" data-id="'+d.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
- return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재'+pk("bw","m","자재 품번 검색")+'</label><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
+ var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+(vText(d.v)?' · '+e(vText(d.v)):'')+woName(d.wo)+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'<div><button class="btn s" data-a="ddel" data-id="'+d.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
+ return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재'+pk("bw","m","자재 품번 검색")+'</label><div id="bwv"></div><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
 
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
 function draw(){
@@ -491,7 +529,7 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:x.made_qty==null?null:+x.made_qty,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,at:md(x.created_at)}});buildIdx()}
+ defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,at:md(x.created_at)}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function woUpdate(wid,patch,ok,btn){
@@ -537,9 +575,10 @@ document.addEventListener("click",async function(ev){
  var b=ev.target.closest("[data-a]");if(!b)return;var a=b.dataset.a,id=+b.dataset.id;
  if(a=="auapply"){await auditApply(b);return}
  if(a=="aucancel"){au=null;draw();return}
- if(a=="endo"){owo=id;ewo=null;draw();return}
- if(a=="edit"){ewo=id;owo=null;draw();return}
- if(a=="xcl"){owo=null;ewo=null;draw();return}
+ if(a=="dfo"){dfo=dfo==id?null:id;dfm=null;dfv=null;dft="";dfq=1;owo=null;ewo=null;draw();return}
+ if(a=="endo"){owo=id;ewo=null;dfo=null;draw();return}
+ if(a=="edit"){ewo=id;owo=null;dfo=null;draw();return}
+ if(a=="xcl"){owo=null;ewo=null;dfo=null;draw();return}
  if(a=="wdel"){if(confirm("이 작업지시를 삭제할까요? 완료된 작업이면 사용한 자재가 재고로 돌아갑니다.")){await run(sb.from("work_orders").delete().eq("id",id),"작업지시를 삭제했습니다.")}return}
  if(a=="rdel"){var rc=receipts.filter(function(x){return x.id==id})[0];if(!rc)return;var rmat=mat(rc.mat);
   if(!confirm("이 입고를 삭제할까요?\n"+rmat.code+" +"+n(rc.qty)+" "+rmat.unit+"\n삭제하면 재고에서 다시 빠집니다."))return;
@@ -579,6 +618,9 @@ document.addEventListener("submit",async function(ev){
   if(r.error){$("lx_err").textContent=/invalid login credentials/i.test(r.error.message)?"이메일 또는 비밀번호가 맞지 않습니다.":/fetch|network/i.test(r.error.message)?"인터넷 연결을 확인해 주세요.":"로그인 실패: "+r.error.message;return}
   saveEmail($("lx_save").checked?em:"");$("lx_p").value="";$("lx_p").type="password";$("lx_eye").textContent="보기";$("lx_eye").setAttribute("aria-pressed","false");return}
  if(id=="fwe"){var wi=+ev.target.dataset.id;await woUpdate(wi,{status:"done",made_qty:+ev.target.elements.mq.value},"완료 처리했고 자재를 차감했습니다.",ev.target.querySelector("button"));return}
+ if(id=="fdw"){var wd=+ev.target.dataset.id,dm=mat(dfm),qv=+dfq;if(!dfm||!dm){say("불량 난 자재를 눌러 주세요.");return}if(vOpts(dm.id).length>1&&!dfv){say("어느 재고에서 뺄지 눌러 주세요.");return}if(!dft){say("불량 유형을 눌러 주세요.");return}if(!(qv>0)){say("수량을 입력해 주세요.");return}
+  var sbtn=ev.target.querySelector("button.btn:not([type])");sbtn.disabled=true;var why=dft,pm=dfm,pq=dfq,pv=dfv;dfm=null;dfv=null;dft="";dfq=1;
+  if(!await run(sb.from("defects").insert({mat_id:dm.id,qty:qv,stage:"생산 중",why:why,work_order_id:wd,variant_id:pv||vGuess(dm.id,null)}),dm.code+" 불량을 등록하고 재고에서 차감했습니다.")){dfm=pm;dfv=pv;dft=why;dfq=pq;sbtn.disabled=false}return}
  if(id=="fwx"){var wj=+ev.target.dataset.id,el=ev.target.elements,u={qty:+el.q.value,due:el.d.value||null,line:lineOf(el)};if(el.mq)u.made_qty=+el.mq.value;if(await run(sb.from("work_orders").update(u).eq("id",wj),"수정했습니다.")){ewo=null;draw()}return}
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}await run(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),"입고 등록: "+m.code+" +"+n(q))}
  if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}await run(sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null,line:lineOf(ev.target.elements)}),"작업지시를 등록했습니다.")}
@@ -587,7 +629,7 @@ document.addEventListener("submit",async function(ev){
  if(id=="fm")await run(sb.from("materials").insert({code:$("fm_c").value.trim(),name:$("fm_n").value.trim(),unit:$("fm_u").value.trim()||"EA",safe:+$("fm_s").value||0,loc:$("fm_l").value.trim()||null}),"자재를 등록했습니다.");
  if(id=="fo"){if(!mat($("oi").value)){say("먼저 자재를 등록하세요.");return}await run(sb.from("orders").insert({month:$("om").value,mat_id:+$("oi").value,qty:+$("oq").value}),"발주를 등록했습니다.")}
  if(id=="fl"){var lm=mat($("lm").value);if(!lm){say("먼저 자재를 등록하세요.");return}await run(sb.from("materials").update({loc:$("lv").value.trim()||null}).eq("id",lm.id),lm.code+" 위치를 변경했습니다.")}
- if(id=="fb"){var bm=mat($("bw").value);if(!bm){say("먼저 자재를 등록하세요.");return}await run(sb.from("defects").insert({mat_id:bm.id,qty:+$("bq").value,stage:$("bt").value,why:$("bs").value||null}),bm.code+" 불량을 등록하고 재고에서 차감했습니다.")}});
+ if(id=="fb"){var bm=mat($("bw").value);if(!bm){say("먼저 자재를 등록하세요.");return}if(vOpts(bm.id).length>1&&!bfv){say("어느 재고에서 뺄지 눌러 주세요.");return}await run(sb.from("defects").insert({variant_id:bfv||vGuess(bm.id,null),mat_id:bm.id,qty:+$("bq").value,stage:$("bt").value,why:$("bs").value||null}),bm.code+" 불량을 등록하고 재고에서 차감했습니다.")}});
 </script>
 </body>
 </html>
