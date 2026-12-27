@@ -145,7 +145,7 @@ var orders=[];
 var receipts=[];
 var wos=[];
 var defects=[];
-var CUR=ym(new Date()),tmat=0,bp=1,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:true},{n:"BOM",k:["bom","bomlist"],o:true},{n:"작업지시",k:["work","workhist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
+var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:true},{n:"BOM",k:["bom","bomlist"],o:true},{n:"작업지시",k:["work","workhist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
@@ -490,7 +490,8 @@ document.addEventListener("click",async function(ev){var b=ev.target.closest("#r
 
 function vBom(){
  if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
- var p=prod(bp)||prods[0];bp=p.id;
+ var p=prod(bp),newp='<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
+ if(!p)return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+pk("bps","p","완제품 품번 검색","","","bps")+'</label><div class="empty">품번을 검색해 제품을 선택하세요.</div></div></div><div>'+newp+'</div></div>';
  var mk=canMake(p),lim=p.bom.slice().sort(function(a,b){return Math.floor(mat(a[0]).stock/a[1])-Math.floor(mat(b[0]).stock/b[1])})[0];
  var avail=mats.filter(function(m){return !p.bom.some(function(b){return b[0]==m.id})});
  var sel=pk("bps","p","완제품 품번 검색",p.id,"","bps");
