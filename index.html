@@ -112,7 +112,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
  #login .lgcard{align-self:center;justify-self:center;width:100%;max-width:400px;border:0;box-shadow:none;box-sizing:border-box}
 }
 /* 현장 계정: 관리자 전용 메뉴·버튼 숨김 (실제 권한은 Supabase 규칙이 막음) */
-body.field [data-t="recv"],body.field [data-t="audit"],body.field [data-t="bom"],
+body.field [data-t="dash"],body.field [data-t="recv"],body.field [data-t="audit"],body.field [data-t="bom"],
 body.field h2:has(+.card>#fw),body.field .card:has(>#fw),
 body.field details[data-st="fm"],
 body.field .cols>div:has(>.card>#fl),
@@ -499,7 +499,7 @@ function vBad(){
  var h=defects.slice().reverse().map(function(d){var m=mat(d.mat);return '<div class="row"><div><b>'+e(m.code)+'</b><span class="pill w">'+e(d.stage||"생산 중")+'</span><div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">'+d.at+' · '+e(d.why||"사유 없음")+(vText(d.v)?' · '+e(vText(d.v)):'')+woName(d.wo)+'</div></div><div class="num">'+n(d.qty)+' '+m.unit+'<div><button class="btn s" data-a="ddel" data-id="'+d.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">기록된 불량이 없습니다.</div>';
  return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재'+pk("bw","m","자재 품번 검색")+'</label><div id="bwv"></div><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
 
-var adm=false,ADMIN_TABS={bom:"bomlist",audit:"stock",recv:"dash"};
+var adm=false,ADMIN_TABS={bom:"bomlist",audit:"stock",recv:"work",dash:"work"};
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
 function draw(){
  if(!adm&&ADMIN_TABS[tab])tab=ADMIN_TABS[tab];
@@ -572,7 +572,7 @@ async function backup(btn){
  }catch(err){say("백업 실패: "+err.message)}
  btn.disabled=false;btn.textContent="백업"}
 async function start(s){document.body.classList.toggle("out",!s);$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
- if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
+ if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';tab="dash";await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 function saveEmail(v){try{if(v)localStorage.setItem("merp_email",v);else localStorage.removeItem("merp_email")}catch(x){}}
 try{var se=localStorage.getItem("merp_email");if(se){$("lx_e").value=se;$("lx_save").checked=true}}catch(x){}
 $("lx_eye").addEventListener("click",function(){var i=$("lx_p"),on=i.type=="password";i.type=on?"text":"password";this.textContent=on?"숨김":"보기";this.setAttribute("aria-pressed",on)});
