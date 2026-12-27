@@ -472,8 +472,8 @@ function rpBook(day,list){
  var bads=[],bk={};list.forEach(function(w){woBad(w.id).forEach(function(d){var ln=w.line||"라인 미지정",k=ln+"|"+mat(d.mat).code;if(!bk[k]){bk[k]={ln:ln,code:mat(d.mat).code,types:[],by:{},qty:0};bads.push(bk[k])}var g=bk[k],t=d.why||"기타";if(g.by[t]===undefined){g.by[t]=0;g.types.push(t)}g.by[t]=r3(g.by[t]+d.qty);g.qty=r3(g.qty+d.qty)})});
  var cntB=Math.max(13,bads.length),noteAt=cntB-5;
  for(var i=1;i<=cntB;i++,r++){var bd1=bads[i-1],why=bd1?bd1.types.map(function(t){return t+"("+bd1.by[t]+")"}).join(" "):"";ws.getRow(r).height=why.length>48?46:why.length>24?30:23;box("A"+r,i);box("B"+r,bd1?bd1.ln:"");box("C"+r+":D"+r,bd1?bd1.code:"",11);box("E"+r+":F"+r,why,9);box("G"+r,bd1?bd1.qty:"");
-  /* 오른쪽 아래: 특이 사항 제목 한 줄 + 적는 칸 */
-  if(i<noteAt)box("H"+r+":K"+r,"",10,"left");else if(i==noteAt)box("H"+r+":K"+r,"특이 사항",11);else if(i==noteAt+1)box("H"+r+":K"+(r+cntB-i),"",10,"left");
+  /* 오른쪽 아래: 특기 사항 제목 한 줄 + 적는 칸 */
+  if(i<noteAt)box("H"+r+":K"+r,"",10,"left");else if(i==noteAt)box("H"+r+":K"+r,"특기 사항",11);else if(i==noteAt+1)box("H"+r+":K"+(r+cntB-i),"",10,"left");
   ws.getCell("E"+r).dataValidation={type:"list",allowBlank:true,showErrorMessage:false,formulae:['"색상,미성형,BURR,긁힘,GAS자국,수축,이물질,파손,W/LINE,융착,크랙,보스불량"']}}
  for(var y=4;y<=last+1;y++){var c=ws.getCell("H"+y),bd=Object.assign({},c.border);bd.left={style:"medium"};c.border=bd}
  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,printArea:"A1:K"+(r-1),margins:{left:.25,right:.25,top:.35,bottom:.35,header:0,footer:0}};
