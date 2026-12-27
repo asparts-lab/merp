@@ -579,8 +579,9 @@ async function backup(btn){
   XLSX.writeFile(wb,"MERP_백업_"+day+".xlsx");say("백업 파일을 내려받았습니다.");
  }catch(err){say("백업 실패: "+err.message)}
  btn.disabled=false;btn.textContent="백업"}
-async function start(s){document.body.classList.toggle("out",!s);$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
- if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';tab="dash";await load();draw()}catch(e){$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
+var startSeq=0;
+async function start(s){var my=++startSeq;document.body.classList.toggle("out",!s);$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
+ if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';tab="dash";await load();if(my===startSeq)draw()}catch(e){if(my===startSeq)$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 function saveEmail(v){try{if(v)localStorage.setItem("merp_email",v);else localStorage.removeItem("merp_email")}catch(x){}}
 try{var se=localStorage.getItem("merp_email");if(se){$("lx_e").value=se;$("lx_save").checked=true}}catch(x){}
 $("lx_eye").addEventListener("click",function(){var i=$("lx_p"),on=i.type=="password";i.type=on?"text":"password";this.textContent=on?"숨김":"보기";this.setAttribute("aria-pressed",on)});
