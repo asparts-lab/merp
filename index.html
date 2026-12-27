@@ -118,6 +118,14 @@ body.field details[data-st="fm"],
 body.field .cols>div:has(>.card>#fl),
 body.field .cols>div:has(>.card>#fb)>h2:first-child,body.field .card:has(>#fb),
 body.field [data-a="edit"],body.field [data-a="wdel"],body.field [data-a="ddel"]{display:none!important}
+/* PC: 일보 날짜·버튼 한 줄, 현장 계정은 작업 목록을 위로 */
+@media(min-width:768px){
+.card:has(>#rpbtn){display:flex;align-items:flex-end;gap:10px}
+.card:has(>#rpbtn)>label{flex:0 0 200px;margin:0}
+.card>#rpbtn{width:auto;margin:0;height:auto}
+body.field .cols:has(#rpbtn){display:flex;flex-direction:column;align-items:stretch;max-width:900px}
+body.field .cols:has(#rpbtn)>div:first-child{order:2;margin-top:12px}
+}
 </style>
 </head>
 <body>
