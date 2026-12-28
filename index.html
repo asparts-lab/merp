@@ -738,10 +738,11 @@ var loadSeq=0;
 async function load(){
  var my=++loadSeq;
  var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants","customer_orders","work_notes"];
- var rr=sb.rpc("is_admin"),sq=sb.rpc("is_super"),pq=sb.from("app_settings").select("practice").single(),d=await Promise.all(T.map(function(t){return getAllRows(t)})),ra=await rr;
+ var all=await Promise.all([Promise.all(T.map(function(t){return getAllRows(t)})),sb.rpc("is_admin"),sb.from("app_settings").select("practice").single(),sb.rpc("is_super")]);
  if(my!==loadSeq)return;
- var ps=await pq;PRACTICE=!!(ps.data&&ps.data.practice);
- var su=await sq;sup=su.data===true;
+ var d=all[0],ra=all[1],ps=all[2],su=all[3];
+ PRACTICE=!!(ps.data&&ps.data.practice);
+ sup=su.data===true;
  adm=ra.data===true;document.body.classList.toggle("field",!adm);
  variants=d[7].map(function(x){return{id:x.id,material_id:x.material_id,color:x.color||"",spec:x.spec||"",stock:+x.stock,loc:x.loc||""}});
  mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
@@ -759,7 +760,7 @@ function reloadBg(){load().then(function(){var a=document.activeElement;if(!a||!
 async function quickAdd(q,add,ok,btn){
  var label=btn?btn.textContent:"";if(btn){btn.disabled=true;btn.textContent="저장 중..."}
  var r=await q.select().single();
- if(r.error){say(r.error.message);if(btn){btn.disabled=false;btn.textContent=label}return false}
+ if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);if(btn){btn.disabled=false;btn.textContent=label}return false}
  add(r.data);draw();say(ok);reloadBg();return true}
 /* 삭제도 화면에서 먼저 빼고, 재고 등 전체 자료는 뒤에서 다시 받음 */
 async function quickDel(q,drop,ok,btn){
@@ -774,7 +775,7 @@ async function woUpdate(wid,patch,ok,btn){
  var r=await sb.from("work_orders").update(patch).eq("id",wid).select().single();
  if(r.error){say(r.error.message);if(btn){btn.disabled=false;btn.textContent=label}return false}
  var x=r.data;
- wos.forEach(function(w){if(w.id==wid){w.st=x.status;w.sa=x.started_at;w.ea=x.ended_at||(x.status=="done"?new Date().toISOString():null);w.dm=x.done_month;w.made=x.made_qty==null?null:+x.made_qty}});
+ wos.forEach(function(w){if(w.id==wid){w.st=x.status;w.sa=x.started_at;w.ea=x.ended_at||(x.status=="done"?new Date().toISOString():null);w.dm=x.done_month;w.made=x.made_qty==null?null:+x.made_qty;w.qty=+x.qty;w.due=x.due||"";w.line=x.line||""}});
  if(owo==wid)owo=null;draw();say(ok);
  if(x.status=="done"){var el=$("wo"+wid);if(el)el.scrollIntoView({block:"center"})}
  load().then(function(){var a=document.activeElement;if(!a||!/^(INPUT|SELECT)$/.test(a.tagName))draw()}).catch(function(err){say("불러오기 실패: "+err.message)});
@@ -862,7 +863,7 @@ document.addEventListener("submit",async function(ev){
  if(id=="fdw"){var wd=+ev.target.dataset.id,dm=mat(dfm),qv=+dfq;if(!dfm||!dm){say("불량 난 자재를 눌러 주세요.");return}if(vOpts(dm.id).length>1&&!dfv){say("어느 재고에서 뺄지 눌러 주세요.");return}if(!dft){say("불량 유형을 눌러 주세요.");return}if(!(qv>0)){say("수량을 입력해 주세요.");return}
   var sbtn=ev.target.querySelector("button.btn:not([type])");sbtn.disabled=true;var why=dft,pm=dfm,pq=dfq,pv=dfv;dfm=null;dfv=null;dft="";dfq=1;
   if(!await quickAdd(sb.from("defects").insert({mat_id:dm.id,qty:qv,stage:"생산 중",why:why,work_order_id:wd,variant_id:pv||vGuess(dm.id,null)}),addDefect,dm.code+" 불량을 등록하고 재고에서 차감했습니다.",sbtn)){dfm=pm;dfv=pv;dft=why;dfq=pq;sbtn.disabled=false}return}
- if(id=="fwx"){var wj=+ev.target.dataset.id,el=ev.target.elements,u={qty:+el.q.value,due:el.d.value||null,line:lineOf(el)};if(el.mq)u.made_qty=+el.mq.value;var terr=timePatch(el,null,u);if(terr){say(terr);return}if(await run(sb.from("work_orders").update(u).eq("id",wj),"수정했습니다.")){ewo=null;draw()}return}
+ if(id=="fwx"){var wj=+ev.target.dataset.id,el=ev.target.elements,u={qty:+el.q.value,due:el.d.value||null,line:lineOf(el)};if(el.mq)u.made_qty=+el.mq.value;var terr=timePatch(el,null,u);if(terr){say(terr);return}var eb=ev.target.querySelector("button.btn:not([type])");if(eb&&eb.disabled)return;var was=ewo;ewo=null;if(!await woUpdate(wj,u,"수정했습니다.",eb))ewo=was;return}
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}var rb=ev.target.querySelector("button.btn:not([type])");if(rb.disabled)return;await quickAdd(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),addReceipt,"입고 등록: "+m.code+" +"+n(q),rb)}
  if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}
   var wbtn=ev.target.querySelector("button.btn:not([type])");if(wbtn.disabled)return;var wlab=wbtn.textContent;wbtn.disabled=true;wbtn.textContent="등록 중...";
@@ -871,12 +872,13 @@ document.addEventListener("submit",async function(ev){
   /* 등록한 작업은 바로 보여 주고, 전체 자료는 뒤에서 다시 받음 */
   var x=wr.data;wos.push({id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:null,pr:!!x.practice,sa:x.started_at,ea:x.ended_at});draw();say("작업지시를 등록했습니다.");
   load().then(function(){var a=document.activeElement;if(!a||!/^(INPUT|SELECT)$/.test(a.tagName))draw()}).catch(function(err){say("불러오기 실패: "+err.message)})}
- if(id=="fba")await run(sb.from("bom").insert({product_id:bp,mat_id:+$("am").value,qty:+$("aq").value}),"BOM에 자재를 추가했습니다.");
- if(id=="fwn"){var tx=ev.target.elements.body.value.trim();if(!tx)return;var sbt=ev.target.querySelector(".btn");sbt.disabled=true;if(!await run(sb.from("work_notes").insert({work_order_id:+ev.target.dataset.id,kind:nkind,body:tx}),"특기 사항을 저장했습니다."))sbt.disabled=false;return}
- if(id=="fbp"){var nm=$("pn").value.trim();if(!nm)return;var pc=$("pc").value.trim();if(pc&&prods.some(function(p){return cokey(p.code)===cokey(pc)})){say("이미 있는 품번입니다. 위의 제품 선택에서 검색해 주세요.");return}var r2=await sb.from("products").insert({name:nm,code:pc||null}).select().single();if(!r2.error)bp=r2.data.id;await run(Promise.resolve(r2),"제품을 추가했습니다. 자재를 등록하세요.")}
- if(id=="fm")await run(sb.from("materials").insert({code:$("fm_c").value.trim(),name:$("fm_n").value.trim(),unit:$("fm_u").value.trim()||"EA",safe:+$("fm_s").value||0,loc:$("fm_l").value.trim()||null}),"자재를 등록했습니다.");
- if(id=="fo"){if(!mat($("oi").value)){say("먼저 자재를 등록하세요.");return}await run(sb.from("orders").insert({month:$("om").value,mat_id:+$("oi").value,qty:+$("oq").value}),"발주를 등록했습니다.")}
- if(id=="fl"){var lm=mat($("lm").value);if(!lm){say("먼저 자재를 등록하세요.");return}await run(sb.from("materials").update({loc:$("lv").value.trim()||null}).eq("id",lm.id),lm.code+" 위치를 변경했습니다.")}
+ var sb1=ev.target.querySelector("button.btn:not([type])");if(sb1&&sb1.disabled)return;
+ if(id=="fba"){var pid=bp;await quickAdd(sb.from("bom").insert({product_id:pid,mat_id:+$("am").value,qty:+$("aq").value}),function(x){prods.forEach(function(p){if(p.id==pid)p.bom.push([x.mat_id,+x.qty])})},"BOM에 자재를 추가했습니다.",sb1)}
+ if(id=="fwn"){var tx=ev.target.elements.body.value.trim();if(!tx)return;await quickAdd(sb.from("work_notes").insert({work_order_id:+ev.target.dataset.id,kind:nkind,body:tx}),function(x){notes.push({id:x.id,wo:x.work_order_id,kind:x.kind,body:x.body,ca:x.created_at})},"특기 사항을 저장했습니다.",sb1);return}
+ if(id=="fbp"){var nm=$("pn").value.trim();if(!nm)return;var pc=$("pc").value.trim();if(pc&&prods.some(function(p){return cokey(p.code)===cokey(pc)})){say("이미 있는 품번입니다. 위의 제품 선택에서 검색해 주세요.");return}await quickAdd(sb.from("products").insert({name:nm,code:pc||null}),function(x){prods.push({id:x.id,code:x.code||"",name:x.name,bom:[]});buildIdx();bp=x.id},"제품을 추가했습니다. 자재를 등록하세요.",sb1)}
+ if(id=="fm")await quickAdd(sb.from("materials").insert({code:$("fm_c").value.trim(),name:$("fm_n").value.trim(),unit:$("fm_u").value.trim()||"EA",safe:+$("fm_s").value||0,loc:$("fm_l").value.trim()||null}),function(x){mats.push({id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""});buildIdx()},"자재를 등록했습니다.",sb1);
+ if(id=="fo"){if(!mat($("oi").value)){say("먼저 자재를 등록하세요.");return}await quickAdd(sb.from("orders").insert({month:$("om").value,mat_id:+$("oi").value,qty:+$("oq").value}),function(x){orders.push({id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got})},"발주를 등록했습니다.",sb1)}
+ if(id=="fl"){var lm=mat($("lm").value);if(!lm){say("먼저 자재를 등록하세요.");return}await quickAdd(sb.from("materials").update({loc:$("lv").value.trim()||null}).eq("id",lm.id),function(x){lm.loc=x.loc||""},lm.code+" 위치를 변경했습니다.",sb1)}
  if(id=="fb"){var bm=mat($("bw").value);if(!bm){say("먼저 자재를 등록하세요.");return}if(vOpts(bm.id).length>1&&!bfv){say("어느 재고에서 뺄지 눌러 주세요.");return}var bb=ev.target.querySelector("button.btn:not([type])");if(bb.disabled)return;await quickAdd(sb.from("defects").insert({variant_id:bfv||vGuess(bm.id,null),mat_id:bm.id,qty:+$("bq").value,stage:$("bt").value,why:$("bs").value||null}),addDefect,bm.code+" 불량을 등록하고 재고에서 차감했습니다.",bb)}});
 </script>
 </body>
