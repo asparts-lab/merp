@@ -853,7 +853,13 @@ document.addEventListener("submit",async function(ev){
   if(!await run(sb.from("defects").insert({mat_id:dm.id,qty:qv,stage:"생산 중",why:why,work_order_id:wd,variant_id:pv||vGuess(dm.id,null)}),dm.code+" 불량을 등록하고 재고에서 차감했습니다.")){dfm=pm;dfv=pv;dft=why;dfq=pq;sbtn.disabled=false}return}
  if(id=="fwx"){var wj=+ev.target.dataset.id,el=ev.target.elements,u={qty:+el.q.value,due:el.d.value||null,line:lineOf(el)};if(el.mq)u.made_qty=+el.mq.value;var terr=timePatch(el,null,u);if(terr){say(terr);return}if(await run(sb.from("work_orders").update(u).eq("id",wj),"수정했습니다.")){ewo=null;draw()}return}
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}await run(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),"입고 등록: "+m.code+" +"+n(q))}
- if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}await run(sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null,line:lineOf(ev.target.elements)}),"작업지시를 등록했습니다.")}
+ if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}
+  var wbtn=ev.target.querySelector("button.btn:not([type])");if(wbtn.disabled)return;var wlab=wbtn.textContent;wbtn.disabled=true;wbtn.textContent="등록 중...";
+  var wr=await sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null,line:lineOf(ev.target.elements)}).select().single();
+  if(wr.error){say(wr.error.message);wbtn.disabled=false;wbtn.textContent=wlab;return}
+  /* 등록한 작업은 바로 보여 주고, 전체 자료는 뒤에서 다시 받음 */
+  var x=wr.data;wos.push({id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:null,pr:!!x.practice,sa:x.started_at,ea:x.ended_at});draw();say("작업지시를 등록했습니다.");
+  load().then(function(){var a=document.activeElement;if(!a||!/^(INPUT|SELECT)$/.test(a.tagName))draw()}).catch(function(err){say("불러오기 실패: "+err.message)})}
  if(id=="fba")await run(sb.from("bom").insert({product_id:bp,mat_id:+$("am").value,qty:+$("aq").value}),"BOM에 자재를 추가했습니다.");
  if(id=="fwn"){var tx=ev.target.elements.body.value.trim();if(!tx)return;var sbt=ev.target.querySelector(".btn");sbt.disabled=true;if(!await run(sb.from("work_notes").insert({work_order_id:+ev.target.dataset.id,kind:nkind,body:tx}),"특기 사항을 저장했습니다."))sbt.disabled=false;return}
  if(id=="fbp"){var nm=$("pn").value.trim();if(!nm)return;var pc=$("pc").value.trim();if(pc&&prods.some(function(p){return cokey(p.code)===cokey(pc)})){say("이미 있는 품번입니다. 위의 제품 선택에서 검색해 주세요.");return}var r2=await sb.from("products").insert({name:nm,code:pc||null}).select().single();if(!r2.error)bp=r2.data.id;await run(Promise.resolve(r2),"제품을 추가했습니다. 자재를 등록하세요.")}
