@@ -159,7 +159,7 @@ var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["sto
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
-var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["bad","불량"]];
+var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["cord","완제품 발주"],["bad","불량"]];
 function $(i){return document.getElementById(i)}
 function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var MM={},PM={},VM={};
@@ -521,15 +521,15 @@ document.addEventListener("click",async function(ev){var b=ev.target.closest("#r
  b.disabled=false});
 
 function vBom(){
- if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
- var p=prod(bp),newp='<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
+ if(!prods.length)return '<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>품번<input id="pc" autocomplete="off" placeholder="발주와 연결할 품번"></label><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
+ var p=prod(bp),newp='<h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>품번<input id="pc" autocomplete="off" placeholder="발주와 연결할 품번"></label><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div>';
  if(!p)return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+pk("bps","p","완제품 품번 검색","","","bps")+'</label><div class="empty">품번을 검색해 제품을 선택하세요.</div></div></div><div>'+newp+'</div></div>';
  var mk=canMake(p),lim=p.bom.slice().sort(function(a,b){return Math.floor(mat(a[0]).stock/a[1])-Math.floor(mat(b[0]).stock/b[1])})[0];
  var avail=mats.filter(function(m){return !p.bom.some(function(b){return b[0]==m.id})});
  var sel=pk("bps","p","완제품 품번 검색",p.id,"","bps");
  var rows=p.bom.map(function(b){var m=mat(b[0]),c=Math.floor(m.stock/b[1]);return '<div class="row"><div><b>'+e(m.code)+'</b>'+(lim&&lim[0]==m.id?'<span class="pill w">병목</span>':'')+'<div class="sub" style="font-size:14px">('+e(m.name)+')</div><div class="sub">현재고 '+n(m.stock)+m.unit+' · '+n(c)+'개분</div></div><div class="num">'+n(b[1])+' '+m.unit+'<div><button class="btn s" data-a="bdel" data-id="'+m.id+'">삭제</button></div></div></div>'}).join("")||'<div class="empty">등록된 자재가 없습니다. 오른쪽에서 추가하세요.</div>';
  var fa=avail.length?'<form id="fba"><label>자재'+pk("am","a","자재 품번 검색")+'</label><label>제품 1개당 필요 수량<input id="aq" type="number" min="0.001" step="any" required inputmode="decimal"></label><button class="btn">BOM에 추가</button></form>':'<div class="empty">모든 자재가 이미 등록되어 있습니다.</div>';
- return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div style="margin:10px 0 0">'+cn(p.code,p.name)+'</div><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).code)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
+ return '<div class="cols"><div><h2>제품별 BOM (제품 1개 기준)</h2><div class="card"><label>제품'+sel+'</label><div style="margin:10px 0 0">'+cn(p.code,p.name)+'</div><div class="sub" style="margin:8px 0 0">현재 재고로 '+n(mk)+'개 생산 가능'+(lim?' · '+e(mat(lim[0]).code)+' 재고가 가장 먼저 소진':'')+'</div>'+rows+'</div></div><div><h2>자재 추가</h2><div class="card">'+fa+'</div><h2>새 제품 추가</h2><div class="card"><form id="fbp"><label>품번<input id="pc" autocomplete="off" placeholder="발주와 연결할 품번"></label><label>제품명<input id="pn" required></label><button class="btn">제품 추가</button></form></div></div></div>'}
 
 var blq="",blm="p",blim=30;
 function blHit(code,name){var t=nz(blq),raw=blq.trim().toUpperCase();return !t||nz(code).indexOf(t)>=0||String(name||"").toUpperCase().indexOf(raw)>=0}
@@ -595,6 +595,55 @@ document.addEventListener("click",function(ev){
  else{lsel=b.dataset.ll;drawLines();$("lvbox").querySelector(".lvbody").scrollTop=0}});
 document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("lvbox"))history.back()});
 window.addEventListener("popstate",closeLines);
+/* 완제품 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
+var cords=[],coq="",cohide=false,colim=50;
+function cokey(c){return String(c||"").replace(/[\s-]/g,"").toUpperCase()}
+function coRows(){
+ var has={};prods.forEach(function(p){if(p.bom.length&&p.code)has[cokey(p.code)]=true});
+ var m={};cords.forEach(function(o){var k=cokey(o.code),r=m[k]||(m[k]={k:k,code:o.code,total:0,mon:{},bom:!!has[k]});r.total+=o.qty;r.mon[o.month]=(r.mon[o.month]||0)+o.qty});
+ return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.total-a.total||a.k.localeCompare(b.k)})}
+function coList(){
+ var q=cokey(coq),all=coRows().filter(function(r){return r.k.indexOf(q)>=0}),l=cohide?all.filter(function(r){return r.bom}):all,off=all.length-l.length;
+ if(!cords.length)return '<div class="empty">등록된 발주가 없습니다.'+(adm?' 위에서 발주 파일을 올려 주세요.':'')+'</div>';
+ var none=l.filter(function(r){return !r.bom}).length,sum=l.reduce(function(t,r){return t+r.total},0);
+ var h='<div class="sub" style="margin:8px 0">품번 '+n(l.length)+'개 · 발주 합계 '+n(sum)+(none?' · BOM 없음 '+n(none)+'개':'')+(off?' · BOM 없음 '+n(off)+'개 숨김':'')+'</div>';
+ if(!l.length)return h+'<div class="empty">'+(off?"BOM 없는 품번만 있어 숨겨졌습니다.":"검색 결과가 없습니다.")+'</div>';
+ return h+'<div class="card">'+l.slice(0,colim).map(function(r){
+  var mon=Object.keys(r.mon).sort(function(a,b){return a.replace("이전","").localeCompare(b.replace("이전",""))||(b.indexOf("이전")>=0)-(a.indexOf("이전")>=0)}).map(function(k){return e(k)+': '+n(r.mon[k])}).join(" · ");
+  return '<div class="row"><div><b>'+e(r.code)+'</b> '+(r.bom?'':'<span class="pill">BOM 없음</span>')+'<div class="sub">'+mon+'</div></div><div class="num">'+n(r.total)+'개</div></div>'}).join("")+'</div>'+(l.length>colim?'<button type="button" class="btn s" data-co="more" style="width:100%">더 보기 ('+n(l.length-colim)+'개 남음)</button>':'')}
+function vCord(){
+ var up=adm?'<div class="card"><label>발주 파일 올리기 (통합 시트)<input id="cofile" type="file" accept=".xlsx,.xlsm,.xlsb"></label></div>':'';
+ return up+'<input id="coq" autocomplete="off" placeholder="품번 검색" value="'+e(coq)+'"><button type="button" class="btn s" data-co="hide" aria-pressed="'+cohide+'" style="width:100%;margin-top:8px">'+(cohide?"BOM 없음 다시 보기":"BOM 없음 숨기기")+'</button><div id="cores">'+coList()+'</div>'}
+function coParse(a){
+ var h=-1,c=-1,end=-1;
+ for(var i=0;i<Math.min(a.length,10)&&h<0;i++){var r=a[i].map(function(x){return String(x).replace(/\s/g,"")});if(r.indexOf("발주번호")>=0){h=i;c=r.indexOf("발주번호");end=r.indexOf("발주총합계")}}
+ if(h<0||end<0)throw new Error("'발주번호'와 '발주 총합계' 칸을 찾지 못했습니다.");
+ var head=a[h].map(function(x){return String(x).replace(/\s/g,"")}),cols=[];
+ for(var j=c+1;j<end;j++)if(/^\d{4}(이전)?$/.test(head[j]))cols.push(j);
+ if(!cols.length)throw new Error("발주년월 칸을 찾지 못했습니다.");
+ var m={};a.slice(h+1).forEach(function(r){var code=String(r[c]||"").trim(),k=cokey(code);if(!k)return;
+  cols.forEach(function(j){var q=+r[j];if(!(q>0))return;var id=k+"|"+head[j];if(!m[id])m[id]={code:code,month:head[j],qty:0};m[id].qty+=q})});
+ return Object.keys(m).map(function(k){return m[k]})}
+async function coUpload(input){
+ var file=input.files[0];if(!file)return;input.disabled=true;
+ try{await loadXlsx();
+  var wb=XLSX.read(await file.arrayBuffer(),{type:"array",sheets:["통합"]}),ws=wb.Sheets["통합"];
+  if(!ws)throw new Error("'통합' 시트가 없는 파일입니다.");
+  var rows=coParse(XLSX.utils.sheet_to_json(ws,{header:1,defval:""}));
+  if(!rows.length)throw new Error("발주 수량이 있는 줄이 없습니다.");
+  var codes={},sum=0;rows.forEach(function(r){codes[cokey(r.code)]=1;sum+=r.qty});
+  if(!confirm("품번 "+n(Object.keys(codes).length)+"개, 발주 합계 "+n(sum)+"개를 올릴까요?"+(cords.length?"\n기존 발주 목록은 이 파일 내용으로 바뀝니다.":"")))return;
+  say("올리는 중입니다...");
+  var old=await getAllRows("customer_orders"),keep={};
+  for(var i=0;i<rows.length;i+=500){var r=await sb.from("customer_orders").upsert(rows.slice(i,i+500),{onConflict:"code,month"}).select("id");if(r.error)throw r.error;r.data.forEach(function(x){keep[x.id]=1})}
+  var gone=old.filter(function(x){return !keep[x.id]}).map(function(x){return x.id});
+  for(var g=0;g<gone.length;g+=200){var d=await sb.from("customer_orders").delete().in("id",gone.slice(g,g+200));if(d.error)throw d.error}
+  await load();draw();say("발주를 올렸습니다.");
+ }catch(err){say("올리기 실패: "+err.message)}
+ finally{input.value="";input.disabled=false}}
+document.addEventListener("change",function(ev){if(ev.target.id=="cofile")coUpload(ev.target)});
+document.addEventListener("input",function(ev){if(ev.target.id=="coq"){coq=ev.target.value;colim=50;$("cores").innerHTML=coList()}});
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-co]");if(!b)return;if(b.dataset.co=="hide"){cohide=!cohide;colim=50}else colim+=50;draw()});
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
 function draw(){
  if(!adm&&ADMIN_TABS[tab])tab=ADMIN_TABS[tab];
@@ -603,7 +652,7 @@ function draw(){
   else if(g&&!g.o)s="";
   return s}).join("");
  $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},bad:vBad})[tab]()+"</section>";drawLines()}
+ $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},bad:vBad,cord:vCord})[tab]()+"</section>";drawLines()}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -622,7 +671,7 @@ async function getAllRows(table){
 var loadSeq=0;
 async function load(){
  var my=++loadSeq;
- var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants"];
+ var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants","customer_orders"];
  var rr=sb.rpc("is_admin"),sq=sb.rpc("is_super"),pq=sb.from("app_settings").select("practice").single(),d=await Promise.all(T.map(function(t){return getAllRows(t)})),ra=await rr;
  if(my!==loadSeq)return;
  var ps=await pq;PRACTICE=!!(ps.data&&ps.data.practice);
@@ -636,7 +685,7 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:x.made_qty==null?null:+x.made_qty,pr:!!x.practice,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});buildIdx()}
+ defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function woUpdate(wid,patch,ok,btn){
@@ -652,7 +701,7 @@ async function woUpdate(wid,patch,ok,btn){
 var XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise(function(ok,no){var t=document.createElement("script");t.src=XLSX_URL;t.onload=ok;t.onerror=function(){t.remove();no(new Error("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."))};document.head.appendChild(t)})}
 async function backup(btn){
- var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"]];
+ var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","완제품발주"]];
  btn.disabled=true;btn.textContent="백업 중...";
  try{await loadXlsx();
   var d=await Promise.all(T.map(function(t){return getAllRows(t[0])}));
@@ -737,7 +786,7 @@ document.addEventListener("submit",async function(ev){
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}await run(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),"입고 등록: "+m.code+" +"+n(q))}
  if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}await run(sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null,line:lineOf(ev.target.elements)}),"작업지시를 등록했습니다.")}
  if(id=="fba")await run(sb.from("bom").insert({product_id:bp,mat_id:+$("am").value,qty:+$("aq").value}),"BOM에 자재를 추가했습니다.");
- if(id=="fbp"){var nm=$("pn").value.trim();if(!nm)return;var r2=await sb.from("products").insert({name:nm}).select().single();if(!r2.error)bp=r2.data.id;await run(Promise.resolve(r2),"제품을 추가했습니다. 자재를 등록하세요.")}
+ if(id=="fbp"){var nm=$("pn").value.trim();if(!nm)return;var pc=$("pc").value.trim();if(pc&&prods.some(function(p){return cokey(p.code)===cokey(pc)})){say("이미 있는 품번입니다. 위의 제품 선택에서 검색해 주세요.");return}var r2=await sb.from("products").insert({name:nm,code:pc||null}).select().single();if(!r2.error)bp=r2.data.id;await run(Promise.resolve(r2),"제품을 추가했습니다. 자재를 등록하세요.")}
  if(id=="fm")await run(sb.from("materials").insert({code:$("fm_c").value.trim(),name:$("fm_n").value.trim(),unit:$("fm_u").value.trim()||"EA",safe:+$("fm_s").value||0,loc:$("fm_l").value.trim()||null}),"자재를 등록했습니다.");
  if(id=="fo"){if(!mat($("oi").value)){say("먼저 자재를 등록하세요.");return}await run(sb.from("orders").insert({month:$("om").value,mat_id:+$("oi").value,qty:+$("oq").value}),"발주를 등록했습니다.")}
  if(id=="fl"){var lm=mat($("lm").value);if(!lm){say("먼저 자재를 등록하세요.");return}await run(sb.from("materials").update({loc:$("lv").value.trim()||null}).eq("id",lm.id),lm.code+" 위치를 변경했습니다.")}
