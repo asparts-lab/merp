@@ -49,7 +49,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 .empty{color:var(--mu);padding:8px 0}
 .pk{position:relative}.pkl{display:grid}
 .pki{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;background:var(--sf);border:1px solid var(--ln);border-top:0;padding:10px 12px;font:inherit;color:var(--tx);min-height:44px;cursor:pointer}
-.pkr{max-height:45vh;overflow:auto}
+.pkr{max-height:45vh;overflow:auto}.pkr[hidden]{display:none}
 .pki:first-child{border-top:1px solid var(--ln)}.pki span{color:var(--mu);font-size:13px} 
 .material-group{border-bottom:1px solid var(--ln);padding:0}
 .material-group:last-child{border-bottom:0}
@@ -179,14 +179,16 @@ function cn(code,name){return '<b>'+e(code||name)+'</b>'+(code&&name&&name!==cod
 function nz(x){return String(x||"").toUpperCase().replace(/[-\s]/g,"")}
 function pk(id,src,ph,val,txt,cb,all){return '<div class="pk" data-src="'+src+'"'+(cb?' data-cb="'+cb+'"':'')+(all?' data-all="1"':'')+'><input id="'+id+'_q" placeholder="'+ph+'" autocomplete="off" autocapitalize="characters" value="'+e(txt||"")+'"><input type="hidden" id="'+id+'" value="'+(val==null?"":val)+'"><div class="pkl"></div></div>'}
 /* 작업지시 제품 검색창: 발주량 대비 만들 수 있는 비율이 높은 순 */
+var rkopen=true;
 function pkRank(){
  var tot={};cords.forEach(function(o){var k=cokey(o.code);tot[k]=(tot[k]||0)+o.qty});
  var r=[];prods.forEach(function(p){var q=p.code?tot[cokey(p.code)]:0;if(!q||!p.bom.length)return;var mk=Math.max(0,canMake(p));r.push({p:p,q:q,mk:mk,pc:Math.min(100,Math.floor(mk/q*100))})});
  r.sort(function(a,b){return b.pc-a.pc||b.q-a.q});
  if(!r.length)return '<div class="empty">발주와 BOM이 연결된 제품이 없습니다. 품번을 입력해 검색해 주세요.</div>';
- return '<div class="sub" style="padding:8px 2px">발주량 대비 만들 수 있는 비율 순 (상위 '+n(Math.min(30,r.length))+'개)</div><div class="pkr">'+r.slice(0,30).map(function(x){
+ return '<button type="button" class="btn s" data-rk="1" aria-expanded="'+rkopen+'" style="width:100%;margin:6px 0">발주 대비 비율 순 '+n(Math.min(30,r.length))+'개 '+(rkopen?"▲ 접기":"▼ 펼치기")+'</button><div class="pkr"'+(rkopen?"":" hidden")+'>'+r.slice(0,30).map(function(x){
   var p=x.p,lab=p.code+(p.name&&p.name!==p.code?" ("+p.name+")":"");
   return '<button type="button" class="pki" data-v="'+p.id+'" data-l="'+e(lab)+'"><b>'+e(p.code)+' · '+x.pc+'%</b><span>발주 '+n(x.q)+'개 · 만들 수 있음 '+n(x.mk)+'개</span></button>'}).join("")+'</div>'}
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-rk]");if(!b)return;rkopen=!rkopen;b.closest(".pkl").innerHTML=pkRank()});
 document.addEventListener("focusin",function(ev){if(ev.target.id=="wp_q"&&!ev.target.value.trim())ev.target.closest(".pk").querySelector(".pkl").innerHTML=pkRank()});
 function pkItems(src){if(src=="p")return prods;if(src=="a"){var q=prod(bp);return mats.filter(function(m){return !q.bom.some(function(b){return b[0]==m.id})})}return mats}
 function opts(a,f){return a.map(function(x){return '<option value="'+x.id+'">'+e(f(x))+'</option>'}).join("")}
