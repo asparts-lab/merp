@@ -93,9 +93,15 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
  #msg{bottom:24px}
  .cols{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}
 }
-body.full nav{display:none!important}
-body.full:not(.out){padding-left:0}
-body.full:not(.out) #app{max-width:720px;margin:0 auto}
+#lvbox{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8;display:flex;align-items:center;justify-content:center;padding:12px}
+.lvwin{background:var(--sf);border-radius:10px;overflow:hidden;width:100%;max-width:640px;height:86vh;height:86dvh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+.lvhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:var(--side);color:#fff}
+.lvhead button{border:0;background:none;color:#fff;font-size:20px;min-width:40px;min-height:40px;cursor:pointer}
+.lvtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;border-bottom:1px solid var(--ln)}
+.lvtabs button{border:1px solid var(--ln);background:none;color:inherit;font:inherit;font-size:14px;border-radius:6px;padding:9px 2px;cursor:pointer}
+.lvtabs button[aria-pressed=true]{background:var(--top);border-color:var(--top);color:#fff;font-weight:700}
+.lvtabs i{font-style:normal;font-size:12px;opacity:.85}
+.lvbody{flex:1;overflow:auto;padding:4px 14px 14px}
 .lgbox{background:#185fa5;border-radius:12px;padding:28px 16px;margin-top:8px}
 .lghead{text-align:center;color:#fff;margin-bottom:18px}.lghead h2{margin:4px 0;font-size:24px}.lghead p{margin:0;font-size:13px;color:#e6f1fb}
 .lgcard{border-radius:12px;padding:20px 16px}.lgpw{display:flex;gap:8px;align-items:center;margin-bottom:12px}.lgpw input{flex:1;min-width:0;margin:0}.lgpw button{flex:none;min-width:58px;min-height:44px}
@@ -544,29 +550,39 @@ function vBad(){
  return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재'+pk("bw","m","자재 품번 검색")+'</label><div id="bwv"></div><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
 
 var PRACTICE=false,sup=false,adm=false,ADMIN_TABS={bom:"bomlist",audit:"stock",recv:"work",dash:"work"};
-/* 라인 현황: 메뉴 없이 여는 별도 페이지 (휴대폰 뒤로 가기 지원) */
+/* 라인 현황: 작업 화면 위에 뜨는 창 (✕·바깥 누르기·휴대폰 뒤로 가기로 닫기) */
 var lsel=null;
-function vLines(){
- var now=new Date(),td=rpDay(now),names=lineList(),none="라인 미지정";
- if(wos.some(function(w){return!w.line}))names.push(none);
- function of(ln,st){return wos.filter(function(w){return(w.line||none)===ln&&w.st==st&&(st!="done"||rpDay(w.ea)==td)}).sort(function(a,b){return String(a.sa||"~").localeCompare(String(b.sa||"~"))||a.id-b.id})}
- var G=[["in_progress","진행 중"],["planned","대기"],["done","오늘 완료"]];
- var bar=function(label,title){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><button type="button" class="btn s" data-lv="back">'+label+'</button><b>'+e(title)+'</b></div>'};
- if(lsel===null)return bar("← 돌아가기","오늘 "+td.slice(5))+names.map(function(ln){
-  var a=of(ln,"in_progress").length,b=of(ln,"planned").length,c=of(ln,"done").length;
-  return '<button type="button" class="card" data-ll="'+e(ln)+'" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;margin-bottom:8px"><b>'+e(ln)+' ›</b><div class="sub">'+(a+b+c?'진행 '+a+' · 대기 '+b+' · 완료 '+c:'작업 없음')+'</div></button>'}).join("");
- var h=G.map(function(g){var l=of(lsel,g[0]);if(!l.length)return"";
-  return '<h2>'+g[1]+' · '+l.length+'건</h2><div class="card">'+l.map(function(w){var p=prod(w.prod),q=w.st=="done"&&w.made!=null?w.made:w.qty;
+function lvNone(w){return w.line||"라인 미지정"}
+function lvNames(){var a=lineList();if(wos.some(function(w){return!w.line}))a.push("라인 미지정");return a}
+function lvOf(ln,st){var td=rpDay(new Date());return wos.filter(function(w){return lvNone(w)===ln&&w.st==st&&(st!="done"||rpDay(w.ea)==td)}).sort(function(a,b){return String(a.sa||"~").localeCompare(String(b.sa||"~"))||a.id-b.id})}
+function drawLines(){
+ var box=$("lvbox");if(!box)return;
+ var names=lvNames(),G=[["in_progress","진행 중"],["planned","대기"],["done","오늘 완료"]];
+ if(names.indexOf(lsel)<0)lsel=names[0];
+ var tabs=names.map(function(ln){var c=G.reduce(function(a,g){return a+lvOf(ln,g[0]).length},0);
+  return '<button type="button" data-ll="'+e(ln)+'" aria-pressed="'+(ln===lsel)+'">'+e(ln)+(c?' <i>'+c+'</i>':'')+'</button>'}).join("");
+ var h=G.map(function(g){var l=lvOf(lsel,g[0]);if(!l.length)return"";
+  return '<h2>'+g[1]+' · '+l.length+'건</h2>'+l.map(function(w){var p=prod(w.prod),q=w.st=="done"&&w.made!=null?w.made:w.qty;
    var info=w.st=="done"?"시작 "+fmtTime(w.sa)+" · 완료 "+fmtTime(w.ea):w.st=="in_progress"?"시작 "+fmtTime(w.sa):"납기 "+(w.due||"-");
-   return '<div class="row"><div><b>'+e(p.code||p.name)+'</b>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub">('+e(p.name)+')</div>':'')+'<div class="sub">'+info+'</div></div><div class="num">'+n(q)+'개</div></div>'}).join("")+'</div>'}).join("");
- return bar("← 라인 목록",lsel)+(h||'<div class="card"><div class="empty">오늘 표시할 작업이 없습니다.</div></div>')}
-function showLines(st){if(st&&st.v=="lines"){tab="lines";lsel=st.l}else if(tab=="lines"){tab="work";lsel=null}else return;draw();window.scrollTo(0,0)}
+   return '<div class="row"><div><b>'+e(p.code||p.name)+'</b>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub">('+e(p.name)+')</div>':'')+'<div class="sub">'+info+'</div></div><div class="num">'+n(q)+'개</div></div>'}).join("")}).join("");
+ var old=box.querySelector(".lvbody"),top=old?old.scrollTop:0;
+ box.innerHTML='<div class="lvwin" role="dialog" aria-modal="true" aria-label="라인 현황"><div class="lvhead"><b>라인 현황 ('+rpDay(new Date()).slice(5)+')</b><button type="button" data-lv="close" aria-label="닫기">✕</button></div><div class="lvtabs">'+tabs+'</div><div class="lvbody">'+(h||'<div class="empty">'+e(lsel)+'에 표시할 작업이 없습니다.</div>')+'</div></div>';
+ box.querySelector(".lvbody").scrollTop=top}
+function closeLines(){var box=$("lvbox");if(box)box.remove();document.body.style.overflow=""}
+function openLines(){
+ if($("lvbox"))return;
+ var names=lvNames();lsel=names.filter(function(ln){return lvOf(ln,"in_progress").length})[0]||names[0];
+ var box=document.createElement("div");box.id="lvbox";document.body.appendChild(box);document.body.style.overflow="hidden";
+ history.pushState({v:"lines"},"");drawLines();
+ load().then(drawLines).catch(function(err){say("불러오기 실패: "+err.message)})}
 document.addEventListener("click",function(ev){
+ if(ev.target.id=="lvbox"){history.back();return}
  var b=ev.target.closest("[data-lv],[data-ll]");if(!b)return;
- if(b.dataset.lv=="back"){history.back();return}
- var st={v:"lines",l:b.dataset.lv=="open"?null:b.dataset.ll};history.pushState(st,"");showLines(st);
- if(st.l===null)load().then(function(){if(tab=="lines")draw()}).catch(function(err){say("불러오기 실패: "+err.message)})});
-window.addEventListener("popstate",function(ev){if(document.body.classList.contains("out"))return;showLines(ev.state)});
+ if(b.dataset.lv=="open")openLines();
+ else if(b.dataset.lv=="close")history.back();
+ else{lsel=b.dataset.ll;drawLines();$("lvbox").querySelector(".lvbody").scrollTop=0}});
+document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("lvbox"))history.back()});
+window.addEventListener("popstate",closeLines);
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
 function draw(){
  if(!adm&&ADMIN_TABS[tab])tab=ADMIN_TABS[tab];
@@ -574,9 +590,8 @@ function draw(){
   if(g&&g.k[0]==t[0])s='<button class="gp'+(grp(tab)==g?' on':'')+'" data-g="'+GRP.indexOf(g)+'" aria-expanded="'+g.o+'">'+g.n+'</button>'+(g.o?s:"");
   else if(g&&!g.o)s="";
   return s}).join("");
- document.body.classList.toggle("full",tab=="lines");
- $("ttl").textContent=tab=="lines"?"라인 현황":TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,lines:vLines,workhist:function(){return vWork(true)},bad:vBad})[tab]()+"</section>"}
+ $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
+ $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},bad:vBad})[tab]()+"</section>";drawLines()}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -642,7 +657,7 @@ async function backup(btn){
  }catch(err){say("백업 실패: "+err.message)}
  btn.disabled=false;btn.textContent="백업"}
 var startSeq=0;
-async function start(s){var my=++startSeq;document.body.classList.toggle("out",!s);$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
+async function start(s){var my=++startSeq;if(!s)closeLines();document.body.classList.toggle("out",!s);$("login").style.display=s?"none":"block";$("app").style.display=s?"":"none";$("nav").style.display=s?"":"none";$("lo").style.display=s?"":"none";$("bk").style.display=s?"":"none";
  if(s){try{$("app").innerHTML='<div class="card">불러오는 중입니다...</div>';tab="dash";await load();if(my===startSeq)draw()}catch(e){if(my===startSeq)$("app").innerHTML='<div class="card"><b>DB 연결 실패</b><p style="word-break:break-all">'+(e.message||JSON.stringify(e))+(e.code?" ["+e.code+"]":"")+'</p></div>'}}}
 function saveEmail(v){try{if(v)localStorage.setItem("merp_email",v);else localStorage.removeItem("merp_email")}catch(x){}}
 try{var se=localStorage.getItem("merp_email");if(se){$("lx_e").value=se;$("lx_save").checked=true}}catch(x){}
