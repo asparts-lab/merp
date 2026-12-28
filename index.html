@@ -652,33 +652,41 @@ document.addEventListener("click",function(ev){
 document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("lvbox"))history.back()});
 window.addEventListener("popstate",closeLines);
 /* 고객사 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
-var cords=[],coq="",cohide=false,colim=50;
+var cords=[],coq="",cohide=false,colim=50,covd="전체";
 function cokey(c){return String(c||"").replace(/[\s-]/g,"").toUpperCase()}
 function coRows(){
  var has={};prods.forEach(function(p){if(p.bom.length&&p.code)has[cokey(p.code)]=true});
- var m={};cords.forEach(function(o){var k=cokey(o.code),r=m[k]||(m[k]={k:k,code:o.code,total:0,mon:{},bom:!!has[k]});r.total+=o.qty;r.mon[o.month]=(r.mon[o.month]||0)+o.qty});
+ var m={};cords.forEach(function(o){var k=cokey(o.code),r=m[k]||(m[k]={k:k,code:o.code,vendor:o.vendor||"업체 없음",total:0,mon:{},bom:!!has[k]});r.total+=o.qty;r.mon[o.month]=(r.mon[o.month]||0)+o.qty});
  return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.total-a.total||a.k.localeCompare(b.k)})}
 function coList(){
- var q=cokey(coq),all=coRows().filter(function(r){return r.k.indexOf(q)>=0}),l=cohide?all.filter(function(r){return r.bom}):all,off=all.length-l.length;
+ var q=cokey(coq),all=coRows().filter(function(r){return r.k.indexOf(q)>=0&&(covd=="전체"||r.vendor==covd)}),l=cohide?all.filter(function(r){return r.bom}):all,off=all.length-l.length;
  if(!cords.length)return '<div class="empty">등록된 발주가 없습니다.'+(adm?' 위에서 발주 파일을 올려 주세요.':'')+'</div>';
  var none=l.filter(function(r){return !r.bom}).length,sum=l.reduce(function(t,r){return t+r.total},0);
- var h='<div class="sub" style="margin:8px 0">품번 '+n(l.length)+'개 · 발주 합계 '+n(sum)+(none?' · BOM 없음 '+n(none)+'개':'')+(off?' · BOM 없음 '+n(off)+'개 숨김':'')+'</div>';
+ var h='<div class="sub" style="margin:8px 0">품번 '+n(l.length)+'개 · 발주 총합 '+n(sum)+(none?' · BOM 없음 '+n(none)+'개':'')+(off?' · BOM 없음 '+n(off)+'개 숨김':'')+'</div>';
  if(!l.length)return h+'<div class="empty">'+(off?"BOM 없는 품번만 있어 숨겨졌습니다.":"검색 결과가 없습니다.")+'</div>';
  return h+'<div class="card">'+l.slice(0,colim).map(function(r){
   var mon=Object.keys(r.mon).sort(function(a,b){return a.replace("이전","").localeCompare(b.replace("이전",""))||(b.indexOf("이전")>=0)-(a.indexOf("이전")>=0)}).map(function(k){return e(k)+': '+n(r.mon[k])}).join(" · ");
-  return '<div class="row"><div><b>'+e(r.code)+'</b> '+(r.bom?'':'<span class="pill">BOM 없음</span>')+'<div class="sub">'+mon+'</div></div><div class="num">'+n(r.total)+'개</div></div>'}).join("")+'</div>'+(l.length>colim?'<button type="button" class="btn s" data-co="more" style="width:100%">더 보기 ('+n(l.length-colim)+'개 남음)</button>':'')}
+  return '<div class="row"><div><b>'+e(r.code)+'</b><div style="font-size:14px">'+e(r.vendor)+(r.bom?'':' <span class="pill w">BOM 없음</span>')+'</div><div class="sub">'+mon+'</div></div><div class="num" style="font-size:18px"><b>'+n(r.total)+'개</b></div></div>'}).join("")+'</div>'+(l.length>colim?'<button type="button" class="btn s" data-co="more" style="width:100%">더 보기 ('+n(l.length-colim)+'개 남음)</button>':'')}
+/* 업체 버튼: 발주 총합이 많은 순, '업체 없음'은 맨 뒤 */
+function coVendors(){
+ var t={};cords.forEach(function(o){var v=o.vendor||"업체 없음";t[v]=(t[v]||0)+o.qty});
+ if(covd!="전체"&&!t[covd])covd="전체";
+ var l=Object.keys(t).sort(function(a,b){return (a=="업체 없음")-(b=="업체 없음")||t[b]-t[a]});
+ return l.length?'<div class="lvtabs lcats" style="padding:0 0 8px">'+["전체"].concat(l).map(function(v){return '<button type="button" data-cv="'+e(v)+'" aria-pressed="'+(v===covd)+'">'+e(v)+'</button>'}).join("")+'</div>':""}
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-cv]");if(!b)return;covd=b.dataset.cv;colim=50;draw()});
 function vCord(){
  var up=adm?'<div class="card"><label>발주 파일 올리기 (통합 시트)<input id="cofile" type="file" accept=".xlsx,.xlsm,.xlsb"></label></div>':'';
- return up+'<input id="coq" autocomplete="off" placeholder="품번 검색" value="'+e(coq)+'"><button type="button" class="btn s" data-co="hide" aria-pressed="'+cohide+'" style="width:100%;margin-top:8px">'+(cohide?"BOM 없음 다시 보기":"BOM 없음 숨기기")+'</button><div id="cores">'+coList()+'</div>'}
+ return up+'<input id="coq" autocomplete="off" placeholder="발주번호(품번) 검색" value="'+e(coq)+'"><div style="margin-top:8px">'+coVendors()+'</div><button type="button" class="btn s" data-co="hide" aria-pressed="'+cohide+'" style="width:100%">'+(cohide?"BOM 없음 다시 보기":"BOM 없음 숨기기")+'</button><div id="cores">'+coList()+'</div>'}
 function coParse(a){
- var h=-1,c=-1,end=-1;
- for(var i=0;i<Math.min(a.length,10)&&h<0;i++){var r=a[i].map(function(x){return String(x).replace(/\s/g,"")});if(r.indexOf("발주번호")>=0){h=i;c=r.indexOf("발주번호");end=r.indexOf("발주총합계")}}
+ var h=-1,c=-1,end=-1,vc=-1;
+ for(var i=0;i<Math.min(a.length,10)&&h<0;i++){var r=a[i].map(function(x){return String(x).replace(/\s/g,"")});if(r.indexOf("발주번호")>=0){h=i;c=r.indexOf("발주번호");end=r.indexOf("발주총합계");vc=r.indexOf("업체")}}
  if(h<0||end<0)throw new Error("'발주번호'와 '발주 총합계' 칸을 찾지 못했습니다.");
  var head=a[h].map(function(x){return String(x).replace(/\s/g,"")}),cols=[];
  for(var j=c+1;j<end;j++)if(/^\d{4}(이전)?$/.test(head[j]))cols.push(j);
  if(!cols.length)throw new Error("발주년월 칸을 찾지 못했습니다.");
  var m={};a.slice(h+1).forEach(function(r){var code=String(r[c]||"").trim(),k=cokey(code);if(!k)return;
-  cols.forEach(function(j){var q=+r[j];if(!(q>0))return;var id=k+"|"+head[j];if(!m[id])m[id]={code:code,month:head[j],qty:0};m[id].qty+=q})});
+  var vd=vc<0?"":String(r[vc]||"").trim();
+  cols.forEach(function(j){var q=+r[j];if(!(q>0))return;var id=k+"|"+head[j];if(!m[id])m[id]={code:code,month:head[j],qty:0,vendor:vd||null};m[id].qty+=q})});
  return Object.keys(m).map(function(k){return m[k]})}
 async function coUpload(input){
  var file=input.files[0];if(!file)return;input.disabled=true;
@@ -741,7 +749,7 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:x.made_qty==null?null:+x.made_qty,pr:!!x.practice,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});notes=d[9].map(function(x){return{id:x.id,wo:x.work_order_id,kind:x.kind,body:x.body,ca:x.created_at}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty}});buildIdx()}
+ defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});notes=d[9].map(function(x){return{id:x.id,wo:x.work_order_id,kind:x.kind,body:x.body,ca:x.created_at}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty,vendor:x.vendor||""}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function woUpdate(wid,patch,ok,btn){
