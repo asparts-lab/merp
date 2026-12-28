@@ -49,6 +49,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 .empty{color:var(--mu);padding:8px 0}
 .pk{position:relative}.pkl{display:grid}
 .pki{display:flex;flex-direction:column;align-items:flex-start;text-align:left;width:100%;background:var(--sf);border:1px solid var(--ln);border-top:0;padding:10px 12px;font:inherit;color:var(--tx);min-height:44px;cursor:pointer}
+.pkr{max-height:45vh;overflow:auto}
 .pki:first-child{border-top:1px solid var(--ln)}.pki span{color:var(--mu);font-size:13px} 
 .material-group{border-bottom:1px solid var(--ln);padding:0}
 .material-group:last-child{border-bottom:0}
@@ -159,7 +160,7 @@ var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["sto
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
-var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["cord","완제품 발주"],["bad","불량"]];
+var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["cord","고객사 발주"],["bad","불량"]];
 function $(i){return document.getElementById(i)}
 function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var MM={},PM={},VM={};
@@ -173,6 +174,16 @@ function canMake(p){if(!p.bom.length)return 0;return Math.min.apply(null,p.bom.m
 function cn(code,name){return '<b>'+e(code||name)+'</b>'+(code&&name&&name!==code?'<div class="sub" style="font-size:14px">('+e(name)+')</div>':'')}
 function nz(x){return String(x||"").toUpperCase().replace(/[-\s]/g,"")}
 function pk(id,src,ph,val,txt,cb,all){return '<div class="pk" data-src="'+src+'"'+(cb?' data-cb="'+cb+'"':'')+(all?' data-all="1"':'')+'><input id="'+id+'_q" placeholder="'+ph+'" autocomplete="off" autocapitalize="characters" value="'+e(txt||"")+'"><input type="hidden" id="'+id+'" value="'+(val==null?"":val)+'"><div class="pkl"></div></div>'}
+/* 작업지시 제품 검색창: 발주량 대비 만들 수 있는 비율이 높은 순 */
+function pkRank(){
+ var tot={};cords.forEach(function(o){var k=cokey(o.code);tot[k]=(tot[k]||0)+o.qty});
+ var r=[];prods.forEach(function(p){var q=p.code?tot[cokey(p.code)]:0;if(!q||!p.bom.length)return;var mk=Math.max(0,canMake(p));r.push({p:p,q:q,mk:mk,pc:Math.min(100,Math.floor(mk/q*100))})});
+ r.sort(function(a,b){return b.pc-a.pc||b.q-a.q});
+ if(!r.length)return '<div class="empty">발주와 BOM이 연결된 제품이 없습니다. 품번을 입력해 검색해 주세요.</div>';
+ return '<div class="sub" style="padding:8px 2px">발주량 대비 만들 수 있는 비율 순 (상위 '+n(Math.min(30,r.length))+'개)</div><div class="pkr">'+r.slice(0,30).map(function(x){
+  var p=x.p,lab=p.code+(p.name&&p.name!==p.code?" ("+p.name+")":"");
+  return '<button type="button" class="pki" data-v="'+p.id+'" data-l="'+e(lab)+'"><b>'+e(p.code)+' · '+x.pc+'%</b><span>발주 '+n(x.q)+'개 · 만들 수 있음 '+n(x.mk)+'개</span></button>'}).join("")+'</div>'}
+document.addEventListener("focusin",function(ev){if(ev.target.id=="wp_q"&&!ev.target.value.trim())ev.target.closest(".pk").querySelector(".pkl").innerHTML=pkRank()});
 function pkItems(src){if(src=="p")return prods;if(src=="a"){var q=prod(bp);return mats.filter(function(m){return !q.bom.some(function(b){return b[0]==m.id})})}return mats}
 function opts(a,f){return a.map(function(x){return '<option value="'+x.id+'">'+e(f(x))+'</option>'}).join("")}
 
@@ -595,7 +606,7 @@ document.addEventListener("click",function(ev){
  else{lsel=b.dataset.ll;drawLines();$("lvbox").querySelector(".lvbody").scrollTop=0}});
 document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("lvbox"))history.back()});
 window.addEventListener("popstate",closeLines);
-/* 완제품 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
+/* 고객사 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
 var cords=[],coq="",cohide=false,colim=50;
 function cokey(c){return String(c||"").replace(/[\s-]/g,"").toUpperCase()}
 function coRows(){
@@ -701,7 +712,7 @@ async function woUpdate(wid,patch,ok,btn){
 var XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise(function(ok,no){var t=document.createElement("script");t.src=XLSX_URL;t.onload=ok;t.onerror=function(){t.remove();no(new Error("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."))};document.head.appendChild(t)})}
 async function backup(btn){
- var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","완제품발주"]];
+ var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","고객사발주"]];
  btn.disabled=true;btn.textContent="백업 중...";
  try{await loadXlsx();
   var d=await Promise.all(T.map(function(t){return getAllRows(t[0])}));
@@ -761,7 +772,7 @@ document.addEventListener("input",function(ev){
  var q=ev.target;if(!q.id||q.id.slice(-2)!="_q")return;var box=q.closest(".pk");if(!box)return;
  var h=box.querySelector("input[type=hidden]"),l=box.querySelector(".pkl");h.value="";
  var t=nz(q.value),raw=q.value.trim().toUpperCase();
- if(!t){l.innerHTML=box.dataset.all?'<button type="button" class="pki" data-v="0" data-l="전체 종합"><b>전체 종합</b></button>':"";return}
+ if(!t){l.innerHTML=q.id=="wp_q"?pkRank():box.dataset.all?'<button type="button" class="pki" data-v="0" data-l="전체 종합"><b>전체 종합</b></button>':"";return}
  var src=box.dataset.src,all=pkItems(src),r=[],i,x;
  for(i=0;i<all.length&&r.length<12;i++){x=all[i];if(nz(x.code).indexOf(t)>=0)r.push(x)}
  for(i=0;i<all.length&&r.length<12;i++){x=all[i];if(r.indexOf(x)<0&&String(x.name||"").toUpperCase().indexOf(raw)>=0)r.push(x)}
