@@ -160,7 +160,7 @@ var orders=[];
 var receipts=[];
 var wos=[];
 var defects=[];
-var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:true},{n:"BOM",k:["bom","bomlist"],o:true},{n:"작업지시",k:["work","workhist"],o:true}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
+var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:false},{n:"BOM",k:["bom","bomlist"],o:false},{n:"작업지시",k:["work","workhist"],o:false}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
