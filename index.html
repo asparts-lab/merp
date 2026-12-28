@@ -100,6 +100,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 .lvtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;border-bottom:1px solid var(--ln)}
 .lvtabs button{border:1px solid var(--ln);background:none;color:inherit;font:inherit;font-size:14px;border-radius:6px;padding:9px 2px;cursor:pointer}
 .lvtabs button[aria-pressed=true]{background:var(--top);border-color:var(--top);color:#fff;font-weight:700}
+.lvtabs.lcats{grid-template-columns:repeat(3,1fr);padding:8px 0 0;border:0}
 .lvtabs i{font-style:normal;font-size:12px;opacity:.85}
 .lvbody{flex:1;overflow:auto;padding:4px 14px 14px}
 .lgbox{background:#185fa5;border-radius:12px;padding:28px 16px;margin-top:8px}
@@ -316,12 +317,22 @@ document.addEventListener("click",function(ev){
  if(ev.target.closest("[data-stmore]")){stlim+=10;$("stres").innerHTML=stList()}
  else if(ev.target.closest("[data-mkmore]")){mklim+=30;$("mkres").innerHTML=mkList()}});
 document.addEventListener("toggle",function(ev){var d=ev.target;if(d.dataset&&d.dataset.st)stopen[d.dataset.st]=d.open},true);
-var lq="",lopen={},llim={};
+var lq="",lopen={},llim={},lcat="전체";
+/* 보관 위치를 큰 위치로 묶음 (저장된 위치 값은 그대로) */
+var LCATS=[["리턴P",/^리턴P/],["조립천막동",/^조립천막동/],["천막동",/^천막동/],["C동",/^C($|동)/],["조립L",/^(조립B|조[상중하]-)/],["부자재L",/^자재[A-P]-/]];
+function locCats(z){
+ if(z=="위치 미정")return [z];
+ var r=[];z.split("/").forEach(function(s){LCATS.forEach(function(c){if(c[1].test(s.trim())&&r.indexOf(c[0])<0)r.push(c[0])})});
+ return r.length?r:["기타"]}
+function locBtns(){
+ return ["전체"].concat(LCATS.map(function(c){return c[0]}),["기타","위치 미정"]).map(function(c){
+  return '<button type="button" data-lc="'+e(c)+'" aria-pressed="'+(c===lcat)+'">'+e(c)+'</button>'}).join("")}
 function locGroups(){
  var q=lq.trim().toLowerCase(),zs={};
  variants.forEach(function(v){
   var m=mat(v.material_id);if(!m)return;
   var z=v.loc||"위치 미정";
+  if(lcat!="전체"&&locCats(z).indexOf(lcat)<0)return;
   if(q&&[m.code,m.name,z,v.color,v.spec].join(" ").toLowerCase().indexOf(q)<0)return;
   (zs[z]=zs[z]||[]).push({m:m,v:v});
  });
@@ -334,15 +345,16 @@ function locRows(z,list){
 function locList(){
  var zs=locGroups(),keys=Object.keys(zs).sort(function(a,b){return (a=="위치 미정")-(b=="위치 미정")||a.localeCompare(b,"ko",{numeric:true})});
  var total=keys.reduce(function(t,z){return t+zs[z].length},0),all=lq.trim()&&total<=30;
- if(!keys.length)return '<div class="empty">'+(lq.trim()?"검색 결과가 없습니다.":"등록된 보관 위치가 없습니다.")+'</div>';
+ if(!keys.length)return '<div class="empty">'+(lq.trim()?"검색 결과가 없습니다.":lcat!="전체"?"이 위치에 등록된 자재가 없습니다.":"등록된 보관 위치가 없습니다.")+'</div>';
  return '<div class="sub" style="margin:8px 0">위치 '+n(keys.length)+'곳 · '+n(total)+'줄</div>'+keys.map(function(z){
   var open=all||lopen[z];
   return '<details class="dt" data-loc="'+e(z)+'"'+(open?' open':'')+'><summary><span style="flex:1">'+e(z)+' · '+n(zs[z].length)+'개</span></summary><div class="card">'+(open?locRows(z,zs[z]):'')+'</div></details>'}).join("")}
 document.addEventListener("input",function(ev){if(ev.target.id=="lq"){lq=ev.target.value;llim={};$("lres").innerHTML=locList()}});
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-lc]");if(!b)return;lcat=b.dataset.lc;llim={};document.querySelectorAll("[data-lc]").forEach(function(x){x.setAttribute("aria-pressed",x.dataset.lc===lcat)});$("lres").innerHTML=locList()});
 document.addEventListener("toggle",function(ev){var d=ev.target;if(!d.dataset||d.dataset.loc===undefined)return;var z=d.dataset.loc;if(!lq.trim())lopen[z]=d.open;var c=d.querySelector(".card");if(d.open&&!c.innerHTML)c.innerHTML=locRows(z,locGroups()[z]||[])},true);
 document.addEventListener("click",function(ev){var b=ev.target.closest("[data-lmore]");if(!b)return;var z=b.dataset.lmore;llim[z]=(llim[z]||50)+50;b.closest(".card").innerHTML=locRows(z,locGroups()[z]||[])});
 function vLoc(){
- var lh='<input id="lq" autocomplete="off" placeholder="품번·품명·위치 검색" value="'+e(lq)+'"><div id="lres">'+locList()+'</div>';
+ var lh='<input id="lq" autocomplete="off" placeholder="품번·품명·위치 검색" value="'+e(lq)+'"><div class="lvtabs lcats">'+locBtns()+'</div><div id="lres">'+locList()+'</div>';
  var fl='<form id="fl"><label>자재'+pk("lm","m","품번 검색")+'</label><label>새 보관 위치<input id="lv" placeholder="예: A구역 2-1" required></label><button class="btn">위치 변경</button></form>';
  return '<div class="cols"><div>'+lh+'</div><div><h2>보관 위치 변경</h2><div class="card">'+fl+'</div></div></div>'}
 
