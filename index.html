@@ -129,11 +129,14 @@ body.field details[data-st="fm"],
 body.field .cols>div:has(>.card>#fl),
 body.field .cols>div:has(>.card>#fb)>h2:first-child,body.field .card:has(>#fb),
 body.field [data-a="edit"],body.field [data-a="wdel"],body.field [data-a="ddel"]{display:none!important}
+#rpprint{margin-top:8px}
+#prt{display:none}
+@media print{body.printing>*{display:none!important}body.printing>#prt{display:block!important}body.printing{margin:0;padding:0;background:#fff!important;min-height:0}}
 /* PC: 일보 날짜·버튼 한 줄, 현장 계정은 작업 목록을 위로 */
 @media(min-width:768px){
 .card:has(>#rpbtn){display:flex;align-items:flex-end;gap:10px}
 .card:has(>#rpbtn)>label{flex:0 0 200px;margin:0}
-.card>#rpbtn{width:auto;margin:0;height:auto}
+.card>#rpbtn,.card>#rpprint{width:auto;margin:0;height:auto}
 body.field .cols:has(#rpbtn){display:flex;flex-direction:column;align-items:stretch;max-width:900px}
 body.field .cols:has(#rpbtn)>div:first-child{order:2;margin-top:12px}
 }
@@ -473,7 +476,7 @@ function vWork(pastOnly){
   return days.map(function(k){return '<details class="dt" data-day="'+k+'"'+(raw||whopen[k]?' open':'')+'><summary><span style="flex:1">'+k+' · '+total(by[k])+'</span></summary><div class="card">'+byLine(by[k],card)+'</div></details>'}).join("")||'<div class="empty">'+(raw?'검색 결과가 없습니다.':'이 달의 지난 작업이 없습니다.')+'</div>'};
  var hist='<h2>오늘 작업 ('+td+') · '+total(today)+'</h2><div class="card">'+(byLine(today,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>';
  if(pastOnly)return '<h2>지난 작업</h2><div class="card"><label>월 선택<select id="whm">'+opts+'</select></label><input id="whq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(whq)+'" style="margin-top:8px"></div><div id="whres">'+whHtml()+'</div>';
- return '<button type="button" class="btn" data-lv="open" style="width:100%;margin-bottom:12px">라인 현황 보기</button><div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div><h2>작업 일보</h2><div class="card"><label>날짜<input id="rpd" type="date" value="'+(rpDate||td)+'"></label><button type="button" class="btn" id="rpbtn">일보 내려받기 (엑셀)</button></div>'+practiceBox()+'</div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
+ return '<button type="button" class="btn" data-lv="open" style="width:100%;margin-bottom:12px">라인 현황 보기</button><div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div><h2>작업 일보</h2><div class="card"><label>날짜<input id="rpd" type="date" value="'+(rpDate||td)+'"></label><button type="button" class="btn" id="rpbtn">일보 내려받기 (엑셀)</button><button type="button" class="btn" id="rpprint">일보 인쇄</button></div>'+practiceBox()+'</div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
 
 document.addEventListener("input",function(ev){if(ev.target.id=="whq"){whq=ev.target.value;$("whres").innerHTML=whHtml()}});
 document.addEventListener("change",function(ev){if(ev.target.id=="whm"){whm=ev.target.value;$("whres").innerHTML=whHtml()}});
@@ -521,6 +524,34 @@ function rpBook(day,list){
  for(var y=4;y<=last+1;y++){var c=ws.getCell("H"+y),bd=Object.assign({},c.border);bd.left={style:"medium"};c.border=bd}
  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,printArea:"A1:K"+(r-1),margins:{left:.25,right:.25,top:.35,bottom:.35,header:0,footer:0}};
  return wb}
+/* 인쇄: 엑셀 일보와 같은 칸 구성을 A4 한 장 크기의 표로 바꿈 */
+function rpHtml(wb){
+ var ws=wb.worksheets[0],area=ws.pageSetup.printArea.split(":")[1],last=+area.replace(/\D/g,""),cols=11;
+ var W=[],H=[],tw=0,th=0,r,c;
+ for(c=1;c<=cols;c++){W.push(ws.getColumn(c).width*5.25);tw+=W[c-1]}
+ for(r=1;r<=last;r++){H.push(ws.getRow(r).height||15);th+=H[r-1]}
+ var k=Math.min(1,550/tw,770/th),span={},skip={};
+ (ws.model.merges||[]).forEach(function(m){var p=m.split(":"),a=ws.getCell(p[0]),b=ws.getCell(p[1]);span[a.row+","+a.col]=[b.row-a.row+1,b.col-a.col+1,b.row,b.col];
+  for(var y=a.row;y<=b.row;y++)for(var x=a.col;x<=b.col;x++)if(y!=a.row||x!=a.col)skip[y+","+x]=1});
+ function side(s){return s?(s.style=="medium"?"2px":"1px")+" solid #000":"0"}
+ var h='<table style="border-collapse:collapse;table-layout:fixed;margin:0 auto;width:'+tw*k+'pt;color:#000;background:#fff;font-family:\'맑은 고딕\',sans-serif"><colgroup>'+W.map(function(w){return '<col style="width:'+w*k+'pt">'}).join("")+'</colgroup>';
+ for(r=1;r<=last;r++){h+='<tr style="height:'+H[r-1]*k+'pt">';
+  for(c=1;c<=cols;c++){if(skip[r+","+c])continue;
+   var x=ws.getCell(r,c),m=span[r+","+c],v=x.value,bd=x.border||{},end=m?ws.getCell(m[2],m[3]).border||{}:bd,al=x.alignment||{};
+   if(v&&typeof v=="object")v=v.result;
+   h+='<td'+(m?' rowspan="'+m[0]+'" colspan="'+m[1]+'"':'')+' style="padding:0 1pt;overflow:hidden;line-height:1.15;word-break:break-all;vertical-align:middle;text-align:'+(al.horizontal||"left")+';font-size:'+((x.font&&x.font.size)||10)*k+'pt;border-top:'+side(bd.top)+';border-left:'+side(bd.left)+';border-right:'+side(end.right)+';border-bottom:'+side(end.bottom)+'">'+e(v==null?"":v).replace(/\n/g,"<br>")+'</td>'}
+  h+='</tr>'}
+ return h+'</table>'}
+function rpShow(html){
+ var d=$("prt");if(!d){d=document.createElement("div");d.id="prt";document.body.appendChild(d);var st=document.createElement("style");st.textContent="@page{size:A4 portrait;margin:.35in .25in}";document.head.appendChild(st)}
+ d.innerHTML=html;document.body.classList.add("printing");window.print()}
+document.addEventListener("click",function(ev){if(!ev.target.closest("#rpprint"))document.body.classList.remove("printing")},true);
+document.addEventListener("click",async function(ev){var b=ev.target.closest("#rpprint");if(!b)return;
+ var day=$("rpd").value;if(!day){say("날짜를 선택해 주세요.");return}
+ b.disabled=true;
+ try{await loadExcelJS();await load();var list=rpWorks(day);rpShow(rpHtml(rpBook(day,list)));if(!list.length)say("이 날짜에는 작업이 없어 빈 일보입니다.")}
+ catch(err){say("인쇄 준비 실패: "+err.message)}
+ b.disabled=false});
 document.addEventListener("change",function(ev){if(ev.target.id=="rpd")rpDate=ev.target.value});
 document.addEventListener("click",async function(ev){var b=ev.target.closest("#rpbtn");if(!b)return;
  var day=$("rpd").value;if(!day){say("날짜를 선택해 주세요.");return}
