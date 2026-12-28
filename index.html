@@ -93,6 +93,9 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
  #msg{bottom:24px}
  .cols{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}
 }
+body.full nav{display:none!important}
+body.full:not(.out){padding-left:0}
+body.full:not(.out) #app{max-width:720px;margin:0 auto}
 .lgbox{background:#185fa5;border-radius:12px;padding:28px 16px;margin-top:8px}
 .lghead{text-align:center;color:#fff;margin-bottom:18px}.lghead h2{margin:4px 0;font-size:24px}.lghead p{margin:0;font-size:13px;color:#e6f1fb}
 .lgcard{border-radius:12px;padding:20px 16px}.lgpw{display:flex;gap:8px;align-items:center;margin-bottom:12px}.lgpw input{flex:1;min-width:0;margin:0}.lgpw button{flex:none;min-width:58px;min-height:44px}
@@ -441,7 +444,7 @@ function vWork(pastOnly){
   return days.map(function(k){return '<details class="dt" data-day="'+k+'"'+(raw||whopen[k]?' open':'')+'><summary><span style="flex:1">'+k+' · '+total(by[k])+'</span></summary><div class="card">'+byLine(by[k],card)+'</div></details>'}).join("")||'<div class="empty">'+(raw?'검색 결과가 없습니다.':'이 달의 지난 작업이 없습니다.')+'</div>'};
  var hist='<h2>오늘 작업 ('+td+') · '+total(today)+'</h2><div class="card">'+(byLine(today,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>';
  if(pastOnly)return '<h2>지난 작업</h2><div class="card"><label>월 선택<select id="whm">'+opts+'</select></label><input id="whq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(whq)+'" style="margin-top:8px"></div><div id="whres">'+whHtml()+'</div>';
- return '<div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div><h2>작업 일보</h2><div class="card"><label>날짜<input id="rpd" type="date" value="'+(rpDate||td)+'"></label><button type="button" class="btn" id="rpbtn">일보 내려받기 (엑셀)</button></div>'+practiceBox()+'</div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
+ return '<button type="button" class="btn" data-lv="open" style="width:100%;margin-bottom:12px">라인 현황 보기</button><div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>납기일<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div><h2>작업 일보</h2><div class="card"><label>날짜<input id="rpd" type="date" value="'+(rpDate||td)+'"></label><button type="button" class="btn" id="rpbtn">일보 내려받기 (엑셀)</button></div>'+practiceBox()+'</div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
 
 document.addEventListener("input",function(ev){if(ev.target.id=="whq"){whq=ev.target.value;$("whres").innerHTML=whHtml()}});
 document.addEventListener("change",function(ev){if(ev.target.id=="whm"){whm=ev.target.value;$("whres").innerHTML=whHtml()}});
@@ -541,6 +544,29 @@ function vBad(){
  return '<div class="cols"><div><h2>자재 불량 등록</h2><div class="card"><form id="fb"><label>자재'+pk("bw","m","자재 품번 검색")+'</label><div id="bwv"></div><div class="f2"><label>불량 수량<input id="bq" type="number" min="0.001" step="any" required inputmode="decimal"></label><label>발견 단계<select id="bt"><option>입고 검수</option><option>생산 중</option></select></label></div><label>사유<input id="bs" placeholder="예: 규격 미달, 파손"></label><button class="btn">불량 등록</button></form></div></div><div><h2>불량 내역</h2><div class="card">'+h+'</div></div></div>'}
 
 var PRACTICE=false,sup=false,adm=false,ADMIN_TABS={bom:"bomlist",audit:"stock",recv:"work",dash:"work"};
+/* 라인 현황: 메뉴 없이 여는 별도 페이지 (휴대폰 뒤로 가기 지원) */
+var lsel=null;
+function vLines(){
+ var now=new Date(),td=rpDay(now),names=lineList(),none="라인 미지정";
+ if(wos.some(function(w){return!w.line}))names.push(none);
+ function of(ln,st){return wos.filter(function(w){return(w.line||none)===ln&&w.st==st&&(st!="done"||rpDay(w.ea)==td)}).sort(function(a,b){return String(a.sa||"~").localeCompare(String(b.sa||"~"))||a.id-b.id})}
+ var G=[["in_progress","진행 중"],["planned","대기"],["done","오늘 완료"]];
+ var bar=function(label,title){return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px"><button type="button" class="btn s" data-lv="back">'+label+'</button><b>'+e(title)+'</b></div>'};
+ if(lsel===null)return bar("← 돌아가기","오늘 "+td.slice(5))+names.map(function(ln){
+  var a=of(ln,"in_progress").length,b=of(ln,"planned").length,c=of(ln,"done").length;
+  return '<button type="button" class="card" data-ll="'+e(ln)+'" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;margin-bottom:8px"><b>'+e(ln)+' ›</b><div class="sub">'+(a+b+c?'진행 '+a+' · 대기 '+b+' · 완료 '+c:'작업 없음')+'</div></button>'}).join("");
+ var h=G.map(function(g){var l=of(lsel,g[0]);if(!l.length)return"";
+  return '<h2>'+g[1]+' · '+l.length+'건</h2><div class="card">'+l.map(function(w){var p=prod(w.prod),q=w.st=="done"&&w.made!=null?w.made:w.qty;
+   var info=w.st=="done"?"시작 "+fmtTime(w.sa)+" · 완료 "+fmtTime(w.ea):w.st=="in_progress"?"시작 "+fmtTime(w.sa):"납기 "+(w.due||"-");
+   return '<div class="row"><div><b>'+e(p.code||p.name)+'</b>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub">('+e(p.name)+')</div>':'')+'<div class="sub">'+info+'</div></div><div class="num">'+n(q)+'개</div></div>'}).join("")+'</div>'}).join("");
+ return bar("← 라인 목록",lsel)+(h||'<div class="card"><div class="empty">오늘 표시할 작업이 없습니다.</div></div>')}
+function showLines(st){if(st&&st.v=="lines"){tab="lines";lsel=st.l}else if(tab=="lines"){tab="work";lsel=null}else return;draw();window.scrollTo(0,0)}
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest("[data-lv],[data-ll]");if(!b)return;
+ if(b.dataset.lv=="back"){history.back();return}
+ var st={v:"lines",l:b.dataset.lv=="open"?null:b.dataset.ll};history.pushState(st,"");showLines(st);
+ if(st.l===null)load().then(function(){if(tab=="lines")draw()}).catch(function(err){say("불러오기 실패: "+err.message)})});
+window.addEventListener("popstate",function(ev){if(document.body.classList.contains("out"))return;showLines(ev.state)});
 function grp(t){for(var i=0;i<GRP.length;i++)if(GRP[i].k.indexOf(t)>=0)return GRP[i];return null}
 function draw(){
  if(!adm&&ADMIN_TABS[tab])tab=ADMIN_TABS[tab];
@@ -548,8 +574,9 @@ function draw(){
   if(g&&g.k[0]==t[0])s='<button class="gp'+(grp(tab)==g?' on':'')+'" data-g="'+GRP.indexOf(g)+'" aria-expanded="'+g.o+'">'+g.n+'</button>'+(g.o?s:"");
   else if(g&&!g.o)s="";
   return s}).join("");
- $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},bad:vBad})[tab]()+"</section>"}
+ document.body.classList.toggle("full",tab=="lines");
+ $("ttl").textContent=tab=="lines"?"라인 현황":TABS.filter(function(t){return t[0]==tab})[0][1];
+ $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,lines:vLines,workhist:function(){return vWork(true)},bad:vBad})[tab]()+"</section>"}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
