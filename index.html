@@ -761,6 +761,12 @@ async function quickAdd(q,add,ok,btn){
  var r=await q.select().single();
  if(r.error){say(r.error.message);if(btn){btn.disabled=false;btn.textContent=label}return false}
  add(r.data);draw();say(ok);reloadBg();return true}
+/* 삭제도 화면에서 먼저 빼고, 재고 등 전체 자료는 뒤에서 다시 받음 */
+async function quickDel(q,drop,ok,btn){
+ var label=btn.textContent;btn.disabled=true;btn.textContent="삭제 중...";
+ var r=await q.select();
+ if(r.error||!r.data.length){say(r.error?r.error.message:"삭제되지 않았습니다. 화면을 새로고침해 주세요.");btn.disabled=false;btn.textContent=label;return false}
+ drop();draw();say(ok);reloadBg();return true}
 function addDefect(x){defects.push({id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)})}
 function addReceipt(x){receipts.push({id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)})}
 async function woUpdate(wid,patch,ok,btn){
@@ -812,24 +818,20 @@ document.addEventListener("click",async function(ev){
  if(a=="pclear"){if(!confirm("연습으로 만든 작업지시와 그 불량 기록을 모두 지울까요?\n실제 기록과 재고는 그대로입니다. 지우면 되돌릴 수 없습니다."))return;await run(sb.rpc("clear_practice"),"연습 기록을 지웠습니다.");return}
  if(a=="note"){nwo=nwo==id?null:id;owo=null;ewo=null;dfo=null;draw();return}
  if(a=="ncl"){nwo=null;draw();return}
- if(a=="ndel"){if(confirm("이 특기 사항을 삭제할까요?"))await run(sb.from("work_notes").delete().eq("id",id),"삭제했습니다.");return}
+ if(a=="ndel"){if(confirm("이 특기 사항을 삭제할까요?"))await quickDel(sb.from("work_notes").delete().eq("id",id),function(){notes=notes.filter(function(x){return x.id!=id})},"삭제했습니다.",b);return}
  if(a=="pb"){pbom=pbom==id?null:id;draw();return}
  if(a=="dfo"){nwo=null;dfo=dfo==id?null:id;dfm=null;dfv=null;dft="";dfq=1;owo=null;ewo=null;draw();return}
  if(a=="endo"){nwo=null;owo=id;ewo=null;dfo=null;draw();return}
  if(a=="edit"){nwo=null;ewo=id;owo=null;dfo=null;draw();return}
  if(a=="xcl"){owo=null;ewo=null;dfo=null;draw();return}
- if(a=="wdel"){if(confirm("이 작업지시를 삭제할까요? 완료된 작업이면 사용한 자재가 재고로 돌아갑니다.")){await run(sb.from("work_orders").delete().eq("id",id),"작업지시를 삭제했습니다.")}return}
+ if(a=="wdel"){if(confirm("이 작업지시를 삭제할까요? 완료된 작업이면 사용한 자재가 재고로 돌아갑니다.")){await quickDel(sb.from("work_orders").delete().eq("id",id),function(){wos=wos.filter(function(x){return x.id!=id});notes=notes.filter(function(x){return x.wo!=id})},"작업지시를 삭제했습니다.",b)}return}
  if(a=="rdel"){var rc=receipts.filter(function(x){return x.id==id})[0];if(!rc)return;var rmat=mat(rc.mat);
   if(!confirm("이 입고를 삭제할까요?\n"+rmat.code+" +"+n(rc.qty)+" "+rmat.unit+"\n삭제하면 재고에서 다시 빠집니다."))return;
-  b.disabled=true;var res=await sb.from("receipts").delete().eq("id",id).select();
-  if(!res.error&&!res.data.length){b.disabled=false;say("삭제되지 않았습니다. 화면을 새로고침해 주세요.");return}
-  if(!await run(Promise.resolve(res),"입고를 삭제했습니다."))b.disabled=false;return}
+  await quickDel(sb.from("receipts").delete().eq("id",id),function(){receipts=receipts.filter(function(x){return x.id!=id})},"입고를 삭제했습니다.",b);return}
  if(a=="ddel"){var df=defects.filter(function(x){return x.id==id})[0];if(!df)return;var dmat=mat(df.mat);
   if(!confirm("이 불량 기록을 삭제할까요?\n"+dmat.code+" "+n(df.qty)+" "+dmat.unit+"\n삭제하면 수량이 재고로 돌아갑니다."))return;
-  b.disabled=true;var dr=await sb.from("defects").delete().eq("id",id).select();
-  if(!dr.error&&!dr.data.length){b.disabled=false;say("삭제되지 않았습니다. 화면을 새로고침해 주세요.");return}
-  if(!await run(Promise.resolve(dr),"불량 기록을 삭제했습니다."))b.disabled=false;return}
- if(a=="bdel")await run(sb.from("bom").delete().eq("product_id",bp).eq("mat_id",id),"BOM에서 자재를 뺐습니다.");
+  await quickDel(sb.from("defects").delete().eq("id",id),function(){defects=defects.filter(function(x){return x.id!=id})},"불량 기록을 삭제했습니다.",b);return}
+ if(a=="bdel"){var pid=bp;await quickDel(sb.from("bom").delete().eq("product_id",pid).eq("mat_id",id),function(){prods.forEach(function(p){if(p.id==pid)p.bom=p.bom.filter(function(x){return x[0]!=id})})},"BOM에서 자재를 뺐습니다.",b)}
  if(a=="start")await woUpdate(id,{status:"in_progress"},"작업을 시작했습니다.",b);
  if(a=="done")await run(sb.from("work_orders").update({status:"done"}).eq("id",id),"완료 처리했고 자재를 차감했습니다.")});
 document.addEventListener("change",function(ev){if(ev.target.id=="aufile"){var f=ev.target.files[0];if(f)auditRead(f);return}
