@@ -633,7 +633,7 @@ function drawLines(){
   return '<button type="button" data-ll="'+e(ln)+'" aria-pressed="'+(ln===lsel)+'">'+e(ln)+(c?' <i>'+c+'</i>':'')+'</button>'}).join("");
  var h=G.map(function(g){var l=lvOf(lsel,g[0]);if(!l.length)return"";
   return '<h2>'+g[1]+' · '+l.length+'건</h2>'+l.map(function(w){var p=prod(w.prod),q=w.st=="done"&&w.made!=null?w.made:w.qty;
-   var info=w.st=="done"?"시작 "+fmtTime(w.sa)+" · 완료 "+fmtTime(w.ea):w.st=="in_progress"?"시작 "+fmtTime(w.sa):"납기 "+(w.due||"-");
+   var info=w.st=="done"?"시작 "+fmtTime(w.sa)+" · 완료 "+fmtTime(w.ea):w.st=="in_progress"?"시작 "+fmtTime(w.sa):"작업일시 "+(w.due||"-");
    return '<div class="row"><div><b>'+e(p.code||p.name)+'</b>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub">('+e(p.name)+')</div>':'')+'<div class="sub">'+info+'</div></div><div class="num">'+n(q)+'개</div></div>'}).join("")}).join("");
  var old=box.querySelector(".lvbody"),top=old?old.scrollTop:0;
  box.innerHTML='<div class="lvwin" role="dialog" aria-modal="true" aria-label="라인 현황"><div class="lvhead"><b>라인 현황 ('+rpDay(new Date()).slice(5)+')</b><button type="button" data-lv="close" aria-label="닫기">✕</button></div><div class="lvtabs">'+tabs+'</div><div class="lvbody">'+(h||'<div class="empty">'+e(lsel)+'에 표시할 작업이 없습니다.</div>')+'</div></div>';
