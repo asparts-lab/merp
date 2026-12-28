@@ -102,6 +102,7 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
 .lvtabs button{border:1px solid var(--ln);background:none;color:inherit;font:inherit;font-size:14px;border-radius:6px;padding:9px 2px;cursor:pointer}
 .lvtabs button[aria-pressed=true]{background:var(--top);border-color:var(--top);color:#fff;font-weight:700}
 .lvtabs.lcats{grid-template-columns:repeat(3,1fr);padding:8px 0 0;border:0}
+.lvtabs.ntabs{grid-template-columns:repeat(2,1fr);padding:0 0 8px;border:0}
 .lvtabs i{font-style:normal;font-size:12px;opacity:.85}
 .lvbody{flex:1;overflow:auto;padding:4px 14px 14px}
 .lgbox{background:#185fa5;border-radius:12px;padding:28px 16px;margin-top:8px}
@@ -423,6 +424,12 @@ function partList(w,p){
  var h=Object.keys(g).sort(function(a,b){return rank(a)-rank(b)||a.localeCompare(b,"ko",{numeric:true})}).map(function(z){
   return '<div style="margin-top:10px;padding:6px 8px;background:var(--hl);border-radius:6px"><b>'+e(z)+'</b></div>'+g[z].map(function(x){return '<div class="row"><div><b>'+e(x.m.code)+'</b><div class="sub">'+e(x.m.name)+(x.sub?' · '+e(x.sub):'')+'</div></div><div class="num">'+n(x.q)+' '+e(x.m.unit)+'<div class="sub">현재고 '+n(x.st)+'</div>'+(w.st!="done"&&x.st<x.q?'<span class="pill w">부족 '+n(r3(x.q-x.st))+'</span>':'')+'</div></div>'}).join("")}).join("");
  return '<div style="grid-column:1/-1">'+(h||'<div class="empty">BOM에 등록된 자재가 없습니다.</div>')+'</div>'}
+/* 작업지시별 특기 사항: 적은 날짜의 일보에 표시 */
+var notes=[],nwo=null,nkind="비가동",NKINDS=["불량 원인","비가동","작업지연","기타"];
+function woNotes(id){return notes.filter(function(x){return x.wo==id})}
+function noteView(w){return woNotes(w.id).map(function(x){return '<div class="sub" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><span>['+e(x.kind)+'] '+e(x.body)+' ('+fmtTime(x.ca)+')</span>'+(adm&&nwo==w.id?'<button type="button" class="btn s" style="flex:none;white-space:nowrap;width:auto" data-a="ndel" data-id="'+x.id+'">삭제</button>':'')+'</div>'}).join("")}
+function noteForm(w){return '<form id="fwn" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="lvtabs ntabs">'+NKINDS.map(function(k){return '<button type="button" data-nk="'+k+'" aria-pressed="'+(k==nkind)+'">'+k+'</button>'}).join("")+'</div><label>내용<input name="body" maxlength="200" autocomplete="off" placeholder="예: 14:00~14:30 금형 교체" required></label><div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="ncl">닫기</button></div></form>'}
+document.addEventListener("click",function(ev){var b=ev.target.closest("[data-nk]");if(!b)return;nkind=b.dataset.nk;b.parentNode.querySelectorAll("[data-nk]").forEach(function(x){x.setAttribute("aria-pressed",x===b)})});
 var owo=null,ewo=null,whm=CUR,whq="",whopen={},whHtml=null;
 function fmtTime(x){if(!x)return"-";var d=new Date(x);return(d.getMonth()+1)+"/"+d.getDate()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
 function toLocal(x){if(!x)return"";var d=new Date(x);function p(v){return("0"+v).slice(-2)}return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes())}
@@ -449,6 +456,7 @@ function vWork(pastOnly){
   if(w.st=="planned")b+='<button class="btn s" data-a="start" data-id="'+w.id+'">시작</button>';
   if(w.st=="in_progress")b+='<button class="btn s" data-a="endo" data-id="'+w.id+'">완료</button>';
   if(w.st!="planned")b+='<button class="btn s" data-a="dfo" data-id="'+w.id+'">+ 불량</button>';
+  b+='<button class="btn s" data-a="note" data-id="'+w.id+'">특기 사항</button>';
   b+='<button class="btn s" data-a="edit" data-id="'+w.id+'">수정</button><button class="btn s" data-a="wdel" data-id="'+w.id+'">삭제</button>';
   var sub=n(w.qty)+'개 목표'+(w.st=="done"?' · 실제 '+n(mq)+'개'+(mq<w.qty?' <span class="pill w">미달 '+n(w.qty-mq)+'</span>':''):'')+' · 납기 '+(w.due||"-");
   var bq=woBad(w.id).reduce(function(a,d){return a+d.qty},0);if(bq)sub+=' <span class="pill w">불량 '+n(bq)+'</span>';
@@ -456,8 +464,9 @@ function vWork(pastOnly){
   if(owo==w.id)fm='<form id="fwe" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 불량으로 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" value="'+w.qty+'" required></label><div style="display:flex;gap:8px"><button class="btn">확정</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(ewo==w.id)fm='<form id="fwx" data-id="'+w.id+'" style="grid-column:1/-1;margin-top:8px"><div class="f2"><label>목표 수량<input name="q" type="number" min="1" step="any" value="'+w.qty+'" required></label>'+(w.st=="done"?'<label>실제 생산 수량<input name="mq" type="number" min="0" step="any" value="'+mq+'" required></label>':'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>')+'</div>'+(w.st=="done"?'<label>납기<input name="d" type="date" value="'+(w.due||"")+'"></label>':'')+timeFields(w)+lineFields(w.line)+'<div style="display:flex;gap:8px"><button class="btn">저장</button><button type="button" class="btn s" data-a="xcl">취소</button></div></form>';
   if(dfo==w.id)fm=badForm(w,p);
+  if(nwo==w.id)fm=noteForm(w);
   if(pbom==w.id)fm=partList(w,p)+fm;
-  return '<div class="row" id="wo'+w.id+'"><div><button type="button" class="pbtn" data-a="pb" data-id="'+w.id+'" aria-expanded="'+(pbom==w.id)+'"><b>'+e(p.code||p.name)+'</b> '+(pbom==w.id?'▲':'▼')+'</button><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div></div><div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">'+b+'</div>'+fm+'</div>'}
+  return '<div class="row" id="wo'+w.id+'"><div><button type="button" class="pbtn" data-a="pb" data-id="'+w.id+'" aria-expanded="'+(pbom==w.id)+'"><b>'+e(p.code||p.name)+'</b> '+(pbom==w.id?'▲':'▼')+'</button><span class="pill'+(w.st=="done"?'':' w')+'">'+ST[w.st]+'</span>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub" style="font-size:14px">('+e(p.name)+')</div>':'')+'<div class="sub">'+sub+'</div><div class="sub">시작 '+fmtTime(w.sa)+' · 완료 '+fmtTime(w.ea)+'</div>'+noteView(w)+'</div><div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end">'+b+'</div>'+fm+'</div>'}
  function day(x){if(!x)return"날짜 없음";var d=new Date(x);return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2)}
  function qtyOf(w){return w.made!=null?w.made:w.qty}
  var open=wos.filter(function(w){return w.st!="done"}).reverse(),done=wos.filter(function(w){return w.st=="done"}).sort(function(a,b){return String(b.ea||"").localeCompare(String(a.ea||""))||b.id-a.id});
@@ -521,6 +530,11 @@ function rpBook(day,list){
   /* 오른쪽 아래: 특기 사항 제목 한 줄 + 적는 칸 */
   if(i<noteAt)box("H"+r+":K"+r,"",10,"left");else if(i==noteAt)box("H"+r+":K"+r,"특기 사항",11);else if(i==noteAt+1)box("H"+r+":K"+(r+cntB-i),"",10,"left");
   ws.getCell("E"+r).dataValidation={type:"list",allowBlank:true,showErrorMessage:false,formulae:['"색상,미성형,BURR,긁힘,GAS자국,수축,이물질,파손,W/LINE,융착,크랙,보스불량"']}}
+ /* 특기 사항 칸: 그 날짜에 적은 내용 */
+ var nt=notes.filter(function(x){return rpDay(x.ca)==day}).sort(function(a,b){return String(a.ca).localeCompare(String(b.ca))}).map(function(x){var w=wos.filter(function(w){return w.id==x.wo})[0];return "["+x.kind+"] "+(w&&w.line?w.line+" ":"")+x.body});
+ if(nt.length){var top=r-cntB+noteAt,nc=ws.getCell("H"+top);nc.value=nt.join("\n");nc.font={name:"맑은 고딕",size:9};nc.alignment={horizontal:"left",vertical:"top",wrapText:true};
+  var need=nt.reduce(function(a,t){return a+Math.ceil(t.length/28)},0)*13,have=0;for(var q=top;q<r;q++)have+=ws.getRow(q).height||23;
+  if(need>have)ws.getRow(r-1).height=(ws.getRow(r-1).height||23)+need-have}
  for(var y=4;y<=last+1;y++){var c=ws.getCell("H"+y),bd=Object.assign({},c.border);bd.left={style:"medium"};c.border=bd}
  ws.pageSetup={paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:1,horizontalCentered:true,printArea:"A1:K"+(r-1),margins:{left:.25,right:.25,top:.35,bottom:.35,header:0,footer:0}};
  return wb}
@@ -539,7 +553,7 @@ function rpHtml(wb){
   for(c=1;c<=cols;c++){if(skip[r+","+c])continue;
    var x=ws.getCell(r,c),m=span[r+","+c],v=x.value,bd=x.border||{},end=m?ws.getCell(m[2],m[3]).border||{}:bd,al=x.alignment||{};
    if(v&&typeof v=="object")v=v.result;
-   h+='<td'+(m?' rowspan="'+m[0]+'" colspan="'+m[1]+'"':'')+' style="padding:0 1pt;overflow:hidden;line-height:1.15;word-break:break-all;vertical-align:middle;text-align:'+(al.horizontal||"left")+';font-size:'+((x.font&&x.font.size)||10)*k+'pt;border-top:'+side(bd.top)+';border-left:'+side(bd.left)+';border-right:'+side(end.right)+';border-bottom:'+side(end.bottom)+'">'+e(v==null?"":v).replace(/\n/g,"<br>")+'</td>'}
+   h+='<td'+(m?' rowspan="'+m[0]+'" colspan="'+m[1]+'"':'')+' style="padding:0 1pt;overflow:hidden;line-height:1.15;word-break:break-all;vertical-align:'+(al.vertical=="top"?"top":"middle")+';text-align:'+(al.horizontal||"left")+';font-size:'+((x.font&&x.font.size)||10)*k+'pt;border-top:'+side(bd.top)+';border-left:'+side(bd.left)+';border-right:'+side(end.right)+';border-bottom:'+side(end.bottom)+'">'+e(v==null?"":v).replace(/\n/g,"<br>")+'</td>'}
   h+='</tr>'}
  return h+'</table>'}
 function rpShow(html){
@@ -713,7 +727,7 @@ async function getAllRows(table){
 var loadSeq=0;
 async function load(){
  var my=++loadSeq;
- var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants","customer_orders"];
+ var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants","customer_orders","work_notes"];
  var rr=sb.rpc("is_admin"),sq=sb.rpc("is_super"),pq=sb.from("app_settings").select("practice").single(),d=await Promise.all(T.map(function(t){return getAllRows(t)})),ra=await rr;
  if(my!==loadSeq)return;
  var ps=await pq;PRACTICE=!!(ps.data&&ps.data.practice);
@@ -727,7 +741,7 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:x.made_qty==null?null:+x.made_qty,pr:!!x.practice,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty}});buildIdx()}
+ defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});notes=d[9].map(function(x){return{id:x.id,wo:x.work_order_id,kind:x.kind,body:x.body,ca:x.created_at}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty}});buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 async function woUpdate(wid,patch,ok,btn){
@@ -743,7 +757,7 @@ async function woUpdate(wid,patch,ok,btn){
 var XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise(function(ok,no){var t=document.createElement("script");t.src=XLSX_URL;t.onload=ok;t.onerror=function(){t.remove();no(new Error("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."))};document.head.appendChild(t)})}
 async function backup(btn){
- var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","고객사발주"]];
+ var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","고객사발주"],["work_notes","특기사항"]];
  btn.disabled=true;btn.textContent="백업 중...";
  try{await loadXlsx();
   var d=await Promise.all(T.map(function(t){return getAllRows(t[0])}));
@@ -777,10 +791,13 @@ document.addEventListener("click",async function(ev){
  if(a=="pmode"){var on=!PRACTICE;if(!confirm(on?"연습 모드를 켤까요?\n지금부터 만드는 작업지시는 재고가 바뀌지 않습니다.":"연습 모드를 끌까요?\n지금부터 만드는 작업지시는 완료하면 재고가 차감됩니다."))return;
   var pr=await sb.from("app_settings").update({practice:on}).eq("id",true).select();if(!pr.error&&!pr.data.length){say("바꾸지 못했습니다.");return}await run(Promise.resolve(pr),on?"연습 모드를 켰습니다.":"연습 모드를 껐습니다.");return}
  if(a=="pclear"){if(!confirm("연습으로 만든 작업지시와 그 불량 기록을 모두 지울까요?\n실제 기록과 재고는 그대로입니다. 지우면 되돌릴 수 없습니다."))return;await run(sb.rpc("clear_practice"),"연습 기록을 지웠습니다.");return}
+ if(a=="note"){nwo=nwo==id?null:id;owo=null;ewo=null;dfo=null;draw();return}
+ if(a=="ncl"){nwo=null;draw();return}
+ if(a=="ndel"){if(confirm("이 특기 사항을 삭제할까요?"))await run(sb.from("work_notes").delete().eq("id",id),"삭제했습니다.");return}
  if(a=="pb"){pbom=pbom==id?null:id;draw();return}
- if(a=="dfo"){dfo=dfo==id?null:id;dfm=null;dfv=null;dft="";dfq=1;owo=null;ewo=null;draw();return}
- if(a=="endo"){owo=id;ewo=null;dfo=null;draw();return}
- if(a=="edit"){ewo=id;owo=null;dfo=null;draw();return}
+ if(a=="dfo"){nwo=null;dfo=dfo==id?null:id;dfm=null;dfv=null;dft="";dfq=1;owo=null;ewo=null;draw();return}
+ if(a=="endo"){nwo=null;owo=id;ewo=null;dfo=null;draw();return}
+ if(a=="edit"){nwo=null;ewo=id;owo=null;dfo=null;draw();return}
  if(a=="xcl"){owo=null;ewo=null;dfo=null;draw();return}
  if(a=="wdel"){if(confirm("이 작업지시를 삭제할까요? 완료된 작업이면 사용한 자재가 재고로 돌아갑니다.")){await run(sb.from("work_orders").delete().eq("id",id),"작업지시를 삭제했습니다.")}return}
  if(a=="rdel"){var rc=receipts.filter(function(x){return x.id==id})[0];if(!rc)return;var rmat=mat(rc.mat);
@@ -828,6 +845,7 @@ document.addEventListener("submit",async function(ev){
  if(id=="fr"){var m=mat($("rm").value),q=+$("rq").value;if(!m){say("먼저 자재를 등록하세요.");return}await run(sb.from("receipts").insert({mat_id:m.id,qty:q,lot:$("rl").value||null}),"입고 등록: "+m.code+" +"+n(q))}
  if(id=="fw"){if(!prod($("wp").value)){say("먼저 BOM 관리에서 제품을 등록하세요.");return}await run(sb.from("work_orders").insert({product_id:+$("wp").value,qty:+$("wq").value,due:$("wd").value||null,line:lineOf(ev.target.elements)}),"작업지시를 등록했습니다.")}
  if(id=="fba")await run(sb.from("bom").insert({product_id:bp,mat_id:+$("am").value,qty:+$("aq").value}),"BOM에 자재를 추가했습니다.");
+ if(id=="fwn"){var tx=ev.target.elements.body.value.trim();if(!tx)return;var sbt=ev.target.querySelector(".btn");sbt.disabled=true;if(!await run(sb.from("work_notes").insert({work_order_id:+ev.target.dataset.id,kind:nkind,body:tx}),"특기 사항을 저장했습니다."))sbt.disabled=false;return}
  if(id=="fbp"){var nm=$("pn").value.trim();if(!nm)return;var pc=$("pc").value.trim();if(pc&&prods.some(function(p){return cokey(p.code)===cokey(pc)})){say("이미 있는 품번입니다. 위의 제품 선택에서 검색해 주세요.");return}var r2=await sb.from("products").insert({name:nm,code:pc||null}).select().single();if(!r2.error)bp=r2.data.id;await run(Promise.resolve(r2),"제품을 추가했습니다. 자재를 등록하세요.")}
  if(id=="fm")await run(sb.from("materials").insert({code:$("fm_c").value.trim(),name:$("fm_n").value.trim(),unit:$("fm_u").value.trim()||"EA",safe:+$("fm_s").value||0,loc:$("fm_l").value.trim()||null}),"자재를 등록했습니다.");
  if(id=="fo"){if(!mat($("oi").value)){say("먼저 자재를 등록하세요.");return}await run(sb.from("orders").insert({month:$("om").value,mat_id:+$("oi").value,qty:+$("oq").value}),"발주를 등록했습니다.")}
