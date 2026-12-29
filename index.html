@@ -185,12 +185,12 @@ function pk(id,src,ph,val,txt,cb,all){return '<div class="pk" data-src="'+src+'"
 var rkopen=true;
 function pkRank(){
  var tot={};cords.forEach(function(o){var k=cokey(o.code);tot[k]=(tot[k]||0)+o.qty});
- var r=[];prods.forEach(function(p){var q=p.code?tot[cokey(p.code)]:0;if(!q||!p.bom.length)return;var mk=Math.max(0,canMake(p));r.push({p:p,q:q,mk:mk,pc:Math.min(100,Math.floor(mk/q*100))})});
+ var done=coMade(),r=[];prods.forEach(function(p){var k=p.code?cokey(p.code):"",q=k&&tot[k]?r3(tot[k]-(done[k]||0)):0;if(q<=0||!p.bom.length)return;var mk=Math.max(0,canMake(p));r.push({p:p,q:q,mk:mk,pc:Math.min(100,Math.floor(mk/q*100))})});
  r.sort(function(a,b){return b.pc-a.pc||b.q-a.q});
- if(!r.length)return '<div class="empty">발주와 BOM이 연결된 제품이 없습니다. 품번을 입력해 검색해 주세요.</div>';
- return '<button type="button" class="btn s" data-rk="1" aria-expanded="'+rkopen+'" style="width:100%;margin:6px 0">발주 대비 비율 순 '+n(Math.min(30,r.length))+'개 '+(rkopen?"▲ 접기":"▼ 펼치기")+'</button><div class="pkr"'+(rkopen?"":" hidden")+'>'+r.slice(0,30).map(function(x){
+ if(!r.length)return '<div class="empty">남은 발주가 있고 BOM이 연결된 제품이 없습니다. 품번을 입력해 검색해 주세요.</div>';
+ return '<button type="button" class="btn s" data-rk="1" aria-expanded="'+rkopen+'" style="width:100%;margin:6px 0">남은 발주 대비 비율 순 '+n(Math.min(30,r.length))+'개 '+(rkopen?"▲ 접기":"▼ 펼치기")+'</button><div class="pkr"'+(rkopen?"":" hidden")+'>'+r.slice(0,30).map(function(x){
   var p=x.p,lab=p.code+(p.name&&p.name!==p.code?" ("+p.name+")":"");
-  return '<button type="button" class="pki" data-v="'+p.id+'" data-l="'+e(lab)+'"><b>'+e(p.code)+' · '+x.pc+'%</b><span>발주 '+n(x.q)+'개 · 만들 수 있음 '+n(x.mk)+'개</span></button>'}).join("")+'</div>'}
+  return '<button type="button" class="pki" data-v="'+p.id+'" data-l="'+e(lab)+'"><b>'+e(p.code)+' · '+x.pc+'%</b><span>남은 '+n(x.q)+'개 · 만들 수 있음 '+n(x.mk)+'개</span></button>'}).join("")+'</div>'}
 document.addEventListener("click",function(ev){var b=ev.target.closest("[data-rk]");if(!b)return;rkopen=!rkopen;b.closest(".pkl").innerHTML=pkRank()});
 document.addEventListener("focusin",function(ev){if(ev.target.id=="wp_q"&&!ev.target.value.trim())ev.target.closest(".pk").querySelector(".pkl").innerHTML=pkRank()});
 function pkItems(src){if(src=="p")return prods;if(src=="a"){var q=prod(bp);return mats.filter(function(m){return !q.bom.some(function(b){return b[0]==m.id})})}return mats}
@@ -702,19 +702,22 @@ window.addEventListener("popstate",gdClose);
 /* 고객사 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
 var cords=[],coq="",cohide=false,colim=50,covd="전체";
 function cokey(c){return String(c||"").replace(/[\s-]/g,"").toUpperCase()}
+/* 품번별 생산 수량: 완료한 작업의 실제 수량 (연습 작업 제외). 남은 수량 = 발주 - 생산, 저장하지 않고 화면에서 계산 */
+function coMade(){var m={};wos.forEach(function(w){if(w.st!="done"||w.pr)return;var p=prod(w.prod),k=p&&p.code?cokey(p.code):"";if(k)m[k]=r3((m[k]||0)+(w.made!=null?w.made:w.qty))});return m}
 function coRows(){
  var has={};prods.forEach(function(p){if(p.bom.length&&p.code)has[cokey(p.code)]=true});
  var m={};cords.forEach(function(o){var k=cokey(o.code),r=m[k]||(m[k]={k:k,code:o.code,vendor:o.vendor||"업체 없음",total:0,mon:{},bom:!!has[k]});r.total+=o.qty;r.mon[o.month]=(r.mon[o.month]||0)+o.qty});
- return Object.keys(m).map(function(k){return m[k]}).sort(function(a,b){return b.total-a.total||a.k.localeCompare(b.k)})}
+ var done=coMade();
+ return Object.keys(m).map(function(k){var r=m[k];r.made=done[k]||0;r.left=Math.max(0,r3(r.total-r.made));return r}).sort(function(a,b){return b.total-a.total||a.k.localeCompare(b.k)})}
 function coList(){
  var q=cokey(coq),all=coRows().filter(function(r){return r.k.indexOf(q)>=0&&(covd=="전체"||r.vendor==covd)}),l=cohide?all.filter(function(r){return r.bom}):all,off=all.length-l.length;
  if(!cords.length)return '<div class="empty">등록된 발주가 없습니다.'+(adm?' 위에서 발주 파일을 올려 주세요.':'')+'</div>';
- var none=l.filter(function(r){return !r.bom}).length,sum=l.reduce(function(t,r){return t+r.total},0);
- var h='<div class="sub" style="margin:8px 0">품번 '+n(l.length)+'개 · 발주 총합 '+n(sum)+(none?' · BOM 없음 '+n(none)+'개':'')+(off?' · BOM 없음 '+n(off)+'개 숨김':'')+'</div>';
+ var none=l.filter(function(r){return !r.bom}).length,sum=l.reduce(function(t,r){return t+r.total},0),mk=l.reduce(function(t,r){return t+r.made},0),lf=l.reduce(function(t,r){return t+r.left},0);
+ var h='<div class="sub" style="margin:8px 0">품번 '+n(l.length)+'개 · 발주 '+n(sum)+' · 생산 '+n(r3(mk))+' · 남은 '+n(r3(lf))+(none?' · BOM 없음 '+n(none)+'개':'')+(off?' · BOM 없음 '+n(off)+'개 숨김':'')+'<br>생산은 완료한 작업만 셉니다 (연습 작업 제외).</div>';
  if(!l.length)return h+'<div class="empty">'+(off?"BOM 없는 품번만 있어 숨겨졌습니다.":"검색 결과가 없습니다.")+'</div>';
  return h+'<div class="card">'+l.slice(0,colim).map(function(r){
   var mon=Object.keys(r.mon).sort(function(a,b){return a.replace("이전","").localeCompare(b.replace("이전",""))||(b.indexOf("이전")>=0)-(a.indexOf("이전")>=0)}).map(function(k){return e(k)+': '+n(r.mon[k])}).join(" · ");
-  return '<div class="row"><div><b>'+e(r.code)+'</b><div style="font-size:14px">'+e(r.vendor)+(r.bom?'':' <span class="pill w">BOM 없음</span>')+'</div><div class="sub">'+mon+'</div></div><div class="num" style="font-size:18px"><b>'+n(r.total)+'개</b></div></div>'}).join("")+'</div>'+(l.length>colim?'<button type="button" class="btn s" data-co="more" style="width:100%">더 보기 ('+n(l.length-colim)+'개 남음)</button>':'')}
+  return '<div class="row"><div><b>'+e(r.code)+'</b><div style="font-size:14px">'+e(r.vendor)+(r.bom?'':' <span class="pill w">BOM 없음</span>')+'</div><div class="sub">'+mon+'</div></div><div class="num"><div style="font-size:18px"><b>남은 '+n(r.left)+'개</b></div><div class="sub">발주 '+n(r.total)+' · 생산 '+n(r.made)+'</div></div></div>'}).join("")+'</div>'+(l.length>colim?'<button type="button" class="btn s" data-co="more" style="width:100%">더 보기 ('+n(l.length-colim)+'개 남음)</button>':'')}
 /* 업체 버튼: 발주 총합이 많은 순, '업체 없음'은 맨 뒤 */
 function coVendors(){
  var t={};cords.forEach(function(o){var v=o.vendor||"업체 없음";t[v]=(t[v]||0)+o.qty});
