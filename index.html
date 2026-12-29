@@ -163,11 +163,11 @@ var orders=[];
 var receipts=[];
 var wos=[];
 var defects=[];
-var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:false},{n:"BOM",k:["bom","bomlist"],o:false},{n:"작업지시",k:["work","workhist"],o:false}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
+var CUR=ym(new Date()),tmat=0,bp=0,op={ms:true,ml:true},GRP=[{n:"자재",k:["stock","loc","audit"],o:false},{n:"BOM",k:["bom","bomlist"],o:false},{n:"작업지시",k:["work","workhist","xfer"],o:false}],MON=[5,4,3,2,1].map(function(k){var d=new Date();d.setDate(1);d.setMonth(d.getMonth()-k);return ym(d)});
 var oh={};
 var ph={};
 var tab="dash",ST={planned:"대기",in_progress:"진행 중",done:"완료"};
-var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["cord","고객사 발주"],["bad","불량"]];
+var TABS=[["dash","대시보드"],["stock","자재현황"],["loc","자재위치"],["audit","재고실사"],["recv","입고"],["work","작업지시"],["workhist","지난 작업"],["xfer","이동 전표"],["bom","BOM 관리"],["bomlist","BOM 리스트"],["cord","고객사 발주"],["bad","불량"]];
 function $(i){return document.getElementById(i)}
 function e(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 var MM={},PM={},VM={};
@@ -640,17 +640,17 @@ function drawLines(){
   return '<h2>'+g[1]+' · '+l.length+'건</h2>'+l.map(function(w){var p=prod(w.prod),q=w.st=="done"&&w.made!=null?w.made:w.qty;
    var bad=woBad(w.id).reduce(function(a,d){return a+d.qty},0),acts=(w.st!="planned"?'<button type="button" class="btn s" data-a="dfo" data-id="'+w.id+'">+ 불량</button>':'')+'<button type="button" class="btn s" data-a="note" data-id="'+w.id+'">특기 사항</button>';
    var info=w.st=="done"?"시작 "+fmtTime(w.sa)+" · 완료 "+fmtTime(w.ea):w.st=="in_progress"?"시작 "+fmtTime(w.sa):"작업일시 "+(w.due||"-");
-   return '<div class="row"><div><b>'+e(p.code||p.name)+'</b>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub">('+e(p.name)+')</div>':'')+'<div class="sub">'+info+(bad?' <span class="pill w">불량 '+n(bad)+'</span>':'')+'</div>'+noteView(w)+'</div><div class="num">'+n(q)+'개'+(w.st=="planned"?'<div><button type="button" class="btn s" data-lvs="'+w.id+'">시작</button></div>':'')+(w.st=="in_progress"&&lvw!=w.id?'<div><button type="button" class="btn s" data-lvd="'+w.id+'">완료</button></div>':'')+'</div></div>'+(lvw==w.id&&w.st=="in_progress"?'<form id="flv" data-id="'+w.id+'" style="margin:6px 0 12px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" inputmode="decimal" value="'+e(lvq)+'" required></label><div style="display:flex;gap:8px"><button class="btn">확정</button><button type="button" class="btn s" data-lvd="0">취소</button></div></form>':'')+'<div style="display:flex;gap:6px;justify-content:flex-end;margin:4px 0 10px">'+acts+'</div>'+(dfo==w.id?badForm(w,p):'')+(nwo==w.id?noteForm(w):'')}).join("")}).join("");
+   return '<div class="row"><div><b>'+e(p.code||p.name)+'</b>'+(w.pr?'<span class="pill w">연습</span>':'')+(p.code?'<div class="sub">('+e(p.name)+')</div>':'')+'<div class="sub">'+info+(bad?' <span class="pill w">불량 '+n(bad)+'</span>':'')+'</div>'+noteView(w)+'</div><div class="num">'+n(q)+'개'+(w.st=="planned"?'<div><button type="button" class="btn s" data-lvs="'+w.id+'">시작</button></div>':'')+(w.st=="in_progress"&&lvw!=w.id?'<div><button type="button" class="btn s" data-lvd="'+w.id+'">완료</button></div>':'')+'</div></div>'+(lvw==w.id&&w.st=="in_progress"?'<form id="flv" data-id="'+w.id+'" style="margin:6px 0 12px"><label>실제 생산 수량 (목표 '+n(w.qty)+'개, 모자라면 줄여서 입력)<input name="mq" type="number" min="0" step="any" inputmode="decimal" value="'+e(lvq)+'" required></label><div style="display:flex;gap:8px"><button class="btn">확정</button><button type="button" class="btn s" data-lvd="0">취소</button></div></form>':'')+'<div style="display:flex;gap:6px;justify-content:flex-end;margin:4px 0 10px">'+acts+'</div>'+xfBlock(w)+(dfo==w.id?badForm(w,p):'')+(nwo==w.id?noteForm(w):'')}).join("")}).join("");
  var old=box.querySelector(".lvbody"),top=old?old.scrollTop:0,oi=box.querySelector("#fwn input[name=body]"),ov=oi?[oi.closest("form").dataset.id,oi.value]:null;
  box.innerHTML='<div class="lvwin" role="dialog" aria-modal="true" aria-label="라인 현황"><div class="lvhead"><b>라인 현황 ('+rpDay(new Date()).slice(5)+')</b><button type="button" data-lv="close" aria-label="닫기">✕</button></div><div class="lvtabs">'+tabs+'</div><div class="lvbody">'+(h||'<div class="empty">'+e(lsel)+'에 표시할 작업이 없습니다.</div>')+'</div></div>';
  box.querySelector(".lvbody").scrollTop=top;var ni=box.querySelector("#fwn input[name=body]");if(ni&&ov&&ov[0]==ni.closest("form").dataset.id)ni.value=ov[1]}
 document.addEventListener("click",function(ev){var b=ev.target.closest("[data-lvd]");if(!b)return;ev.stopPropagation();var w=wos.filter(function(x){return x.id==b.dataset.lvd})[0];lvw=w?w.id:null;lvq=w?String(w.qty):"";drawLines()});
 document.addEventListener("input",function(ev){if(ev.target.closest&&ev.target.closest("#flv"))lvq=ev.target.value});
 document.addEventListener("click",async function(ev){var b=ev.target.closest("[data-lvs]");if(!b||b.disabled)return;ev.stopPropagation();await woUpdate(+b.dataset.lvs,{status:"in_progress"},"작업을 시작했습니다.",b)});
-function closeLines(){if(!$("lvbox"))return;lvw=null;nwo=null;dfo=null;var box=$("lvbox");if(box)box.remove();document.body.style.overflow="";draw()}
+function closeLines(){if(!$("lvbox"))return;lvw=null;nwo=null;dfo=null;xfm=null;var box=$("lvbox");if(box)box.remove();document.body.style.overflow="";draw()}
 function openLines(){
  if($("lvbox"))return;
- nwo=null;dfo=null;lvw=null;
+ nwo=null;dfo=null;lvw=null;xfm=null;
  var names=lvNames();lsel=names.filter(function(ln){return lvOf(ln,"in_progress").length})[0]||names[0];
  var box=document.createElement("div");box.id="lvbox";document.body.appendChild(box);document.body.style.overflow="hidden";
  history.pushState({v:"lines"},"");drawLines();
@@ -699,6 +699,66 @@ document.addEventListener("click",function(ev){
  else if(a=="next"){gdn++;gdDraw()}});
 document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("gdbox"))history.back()});
 window.addEventListener("popstate",gdClose);
+/* 이동 전표: 생산 → 포장. 대차마다 수량을 적어 저장하고 인쇄 (재고·생산 수량은 바꾸지 않음) */
+var transfers=[],xfm=null,xfq="",xmon="";
+function xfRow(x){return{id:x.id,wo:x.work_order_id,seq:x.seq,qty:+x.qty,at:x.created_at,by:x.created_by}}
+function xfOf(wid){return transfers.filter(function(t){return t.wo==wid}).sort(function(a,b){return a.seq-b.seq})}
+function xfSum(l){return r3(l.reduce(function(a,t){return a+t.qty},0))}
+function xfLim(w){return w.st=="done"&&w.made!=null?w.made:w.qty}
+function xfWo(t){return wos.filter(function(w){return w.id==t.wo})[0]}
+/* 저장한 당일에는 저장한 계정이 취소 가능, 그 뒤에는 슈퍼계정만 삭제 (Supabase 규칙과 같음) */
+function xfDel(t){if(!sup&&!(t.by===uid&&rpDay(t.at)==rpDay(new Date())))return"";return '<button type="button" class="btn s" data-xf="del" data-id="'+t.id+'">'+(sup?'삭제':'취소')+'</button>'}
+function xfBtns(t){return '<button type="button" class="btn s" data-xf="print" data-id="'+t.id+'">다시 인쇄</button> '+xfDel(t)}
+function xfBlock(w){
+ if(w.st=="planned")return"";
+ var l=xfOf(w.id),sum=xfSum(l),left=Math.max(0,r3(xfLim(w)-sum)),h='';
+ if(l.length)h+='<div style="margin:4px 0"><b>지시 '+n(w.qty)+' · 이동 '+n(sum)+' · 남음 '+n(left)+'</b></div>'+l.map(function(t){return '<div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0"><span>'+t.seq+'차 '+n(t.qty)+'개 · '+fmtTime(t.at)+'</span>'+xfDel(t)+'</div>'}).join("");
+ if(left>0)h+=xfm==w.id?'<form id="fxf" data-id="'+w.id+'" style="margin:6px 0 12px"><label>이번 대차 수량 (남음 '+n(left)+'개)<input name="q" type="number" min="0.001" max="'+left+'" step="any" inputmode="decimal" value="'+e(xfq)+'" required></label><div style="display:flex;gap:8px"><button class="btn">저장하고 인쇄</button><button type="button" class="btn s" data-xf="cancel">취소</button></div></form>':'<button type="button" class="btn" data-xf="open" data-id="'+w.id+'" style="width:100%;margin:4px 0 12px">이동 전표</button>';
+ return h}
+function xfSlip(t){
+ var w=xfWo(t);if(!w){say("작업지시를 찾을 수 없습니다.");return}
+ var p=prod(w.prod),code=p.code||p.name,k=cokey(code),o=cords.filter(function(c){return cokey(c.code)===k&&c.vendor})[0],sum=xfSum(xfOf(w.id).filter(function(x){return x.seq<=t.seq}));
+ function tr(a,b,big){return '<tr><th style="border:1px solid #000;padding:8px;width:28%;text-align:left">'+a+'</th><td style="border:1px solid #000;padding:8px;'+(big?'font-size:30px;font-weight:700':'')+'">'+b+'</td></tr>'}
+ rpShow('<div style="color:#000;font-size:16px;max-width:520px;margin:0 auto"><h2 style="text-align:center;margin:0 0 10px">이동 전표 (생산 → 포장)'+(w.pr?' [연습]':'')+'</h2><table style="width:100%;border-collapse:collapse">'+
+  tr("품번",e(code),true)+(p.code&&p.name!==p.code?tr("품명",e(p.name)):'')+tr("이번 수량",n(t.qty)+"개",true)+tr("차수",t.seq+"차")+tr("누적 / 지시",n(sum)+" / "+n(w.qty)+"개")+tr("업체",e(o?o.vendor:""))+tr("라인",e(w.line||""))+tr("일시",rpDay(t.at)+" "+rpTime(t.at))+tr("전표번호","T-"+t.id)+tr("인수 확인","&nbsp;")+'</table></div>')}
+function xfMonth(x){return rpDay(x).slice(0,7)}
+function xfList(){return transfers.filter(function(t){return xfMonth(t.at)==xmon}).sort(function(a,b){return String(b.at).localeCompare(String(a.at))||b.id-a.id})}
+function vXfer(){
+ var cur=xfMonth(new Date()),ms=[cur];transfers.forEach(function(t){var m=xfMonth(t.at);if(ms.indexOf(m)<0)ms.push(m)});ms.sort().reverse();
+ if(ms.indexOf(xmon)<0)xmon=cur;
+ var l=xfList();
+ var h='<div class="card"><label>월<select id="xfmon">'+ms.map(function(m){return '<option value="'+m+'"'+(m==xmon?' selected':'')+'>'+m.slice(0,4)+'년 '+Number(m.slice(5))+'월'+(m==cur?' (이번 달)':'')+'</option>'}).join("")+'</select></label>';
+ if(sup)h+='<button type="button" class="btn" data-xf="excel" style="width:100%"'+(l.length?'':' disabled')+'>엑셀 받기</button>'+(xmon<cur&&l.length?'<button type="button" class="btn s" data-xf="clear" style="width:100%;margin-top:8px">이 달 기록 지우기</button>':'');
+ h+='</div><div class="sub" style="margin:8px 0">이동 '+n(l.length)+'건 · 합계 '+n(xfSum(l))+'개</div><div class="card">';
+ h+=l.map(function(t){var w=xfWo(t),p=w&&prod(w.prod);return '<div class="row"><div><div class="sub">'+fmtTime(t.at)+' · '+e(w&&w.line||"라인 미지정")+' · '+t.seq+'차</div><b>'+e(p?p.code||p.name:"-")+'</b>'+(w&&w.pr?'<span class="pill w">연습</span>':'')+'</div><div class="num"><b>'+n(t.qty)+'개</b><div>'+xfBtns(t)+'</div></div></div>'}).join("")||'<div class="empty">이 달에 이동한 기록이 없습니다.</div>';
+ return h+'</div>'}
+async function xfExcel(){
+ await loadXlsx();
+ var rows=[["날짜","시간","라인","품번","품명","업체","차수","수량","지시 수량","연습"]];
+ xfList().reverse().forEach(function(t){var w=xfWo(t),p=w?prod(w.prod):null,code=p?p.code||p.name:"",k=cokey(code),o=cords.filter(function(c){return cokey(c.code)===k&&c.vendor})[0];
+  rows.push([rpDay(t.at),rpTime(t.at),w?w.line:"",code,p?p.name:"",o?o.vendor:"",t.seq,t.qty,w?w.qty:"",w&&w.pr?"연습":""])});
+ var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[11,7,8,20,24,10,6,8,9,6].map(function(c){return{wch:c}});
+ XLSX.utils.book_append_sheet(wb,ws,"이동전표");XLSX.writeFile(wb,"이동전표_"+xmon+".xlsx");say("엑셀 파일을 내려받았습니다.")}
+function xfRedraw(){if($("lvbox"))drawLines();else draw()}
+document.addEventListener("input",function(ev){if(ev.target.closest&&ev.target.closest("#fxf"))xfq=ev.target.value});
+document.addEventListener("change",function(ev){if(ev.target.id=="xfmon"){xmon=ev.target.value;draw()}});
+document.addEventListener("click",async function(ev){var b=ev.target.closest("[data-xf]");if(!b||b.disabled)return;var a=b.dataset.xf,id=+b.dataset.id;
+ if(a=="open"){xfm=id;xfq="";drawLines()}
+ else if(a=="cancel"){xfm=null;drawLines()}
+ else if(a=="print"){var t=transfers.filter(function(x){return x.id==id})[0];if(t)xfSlip(t)}
+ else if(a=="excel"&&sup){try{await xfExcel()}catch(err){say("엑셀 받기 실패: "+err.message)}}
+ else if(a=="del"){var d=transfers.filter(function(x){return x.id==id})[0];if(!d||!confirm("이 이동 전표를 "+(sup?"삭제":"취소")+"할까요?\n"+d.seq+"차 "+n(d.qty)+"개\n기록이 지워지고 남은 수량이 다시 늘어납니다. 인쇄한 종이는 버려 주세요."))return;
+  await quickDel(sb.from("transfers").delete().eq("id",id),function(){transfers=transfers.filter(function(x){return x.id!=id})},sup?"삭제했습니다.":"취소했습니다.",b);drawLines()}
+ else if(a=="clear"&&sup&&xmon<xfMonth(new Date())){var y=+xmon.slice(0,4),m=+xmon.slice(5),c=xfList().length;
+  if(!confirm(y+"년 "+m+"월 이동 전표 "+c+"건을 지울까요?\n되살릴 수 없습니다. 엑셀을 먼저 받으셨나요?"))return;
+  var from=new Date(y,m-1,1).toISOString(),to=new Date(y,m,1).toISOString(),gone=xmon;
+  await quickDel(sb.from("transfers").delete().gte("created_at",from).lt("created_at",to),function(){transfers=transfers.filter(function(x){return xfMonth(x.at)!=gone})},"지웠습니다.",b)}});
+document.addEventListener("submit",async function(ev){if(ev.target.id!="fxf")return;ev.preventDefault();
+ var f=ev.target,btn=f.querySelector("button.btn:not([type])"),q=+f.elements.q.value;if(btn.disabled||!(q>0))return;
+ btn.disabled=true;btn.textContent="저장 중...";
+ var r=await sb.from("transfers").insert({work_order_id:+f.dataset.id,qty:q}).select().single();
+ if(r.error){say(r.error.message);btn.disabled=false;btn.textContent="저장하고 인쇄";return}
+ var t=xfRow(r.data);transfers.push(t);xfm=null;xfq="";xfRedraw();say("이동 전표를 저장했습니다.");xfSlip(t);reloadBg()});
 /* 고객사 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
 var cords=[],coq="",cohide=false,colim=50,covd="전체";
 function cokey(c){return String(c||"").replace(/[\s-]/g,"").toUpperCase()}
@@ -767,7 +827,7 @@ function draw(){
   else if(g&&!g.o)s="";
   return s}).join("");
  $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},bad:vBad,cord:vCord})[tab]()+"</section>";drawLines()}
+ $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},xfer:vXfer,bad:vBad,cord:vCord})[tab]()+"</section>";drawLines()}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -786,7 +846,7 @@ async function getAllRows(table){
 var loadSeq=0;
 async function load(){
  var my=++loadSeq;
- var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants","customer_orders","work_notes"];
+ var T=["materials","products","bom","orders","receipts","work_orders","defects","material_variants","customer_orders","work_notes","transfers"];
  var all=await Promise.all([Promise.all(T.map(function(t){return getAllRows(t)})),sb.rpc("is_admin"),sb.from("app_settings").select("practice").single(),sb.rpc("is_super")]);
  if(my!==loadSeq)return;
  var d=all[0],ra=all[1],ps=all[2],su=all[3];
@@ -801,7 +861,7 @@ async function load(){
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:x.made_qty==null?null:+x.made_qty,pr:!!x.practice,sa:x.started_at,ea:x.ended_at}});
- defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});notes=d[9].map(function(x){return{id:x.id,wo:x.work_order_id,kind:x.kind,body:x.body,ca:x.created_at}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty,vendor:x.vendor||""}});buildIdx()}
+ defects=d[6].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,stage:x.stage,why:x.why,wo:x.work_order_id,v:x.variant_id,pr:!!x.practice,at:md(x.created_at)}});notes=d[9].map(function(x){return{id:x.id,wo:x.work_order_id,kind:x.kind,body:x.body,ca:x.created_at}});cords=d[8].map(function(x){return{id:x.id,code:x.code,month:x.month,qty:+x.qty,vendor:x.vendor||""}});transfers=d[10].map(xfRow);buildIdx()}
 async function run(p,ok){var r=await p;if(r.error){say(r.error.code=="23505"?"이미 있는 코드입니다.":r.error.message);return false}
  try{await load()}catch(e){say("불러오기 실패: "+e.message);return false}draw();if(ok)say(ok);return true}
 /* 저장한 기록은 바로 보여 주고, 재고 등 전체 자료는 뒤에서 다시 받음 */
@@ -832,7 +892,7 @@ async function woUpdate(wid,patch,ok,btn){
 var XLSX_URL="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js";
 function loadXlsx(){if(window.XLSX)return Promise.resolve();return new Promise(function(ok,no){var t=document.createElement("script");t.src=XLSX_URL;t.onload=ok;t.onerror=function(){t.remove();no(new Error("엑셀 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요."))};document.head.appendChild(t)})}
 async function backup(btn){
- var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","고객사발주"],["work_notes","특기사항"]];
+ var T=[["materials","자재"],["products","제품"],["bom","BOM"],["orders","자재발주"],["receipts","입고"],["work_orders","작업지시"],["defects","불량"],["material_variants","옵션재고"],["customer_orders","고객사발주"],["work_notes","특기사항"],["transfers","이동전표"]];
  btn.disabled=true;btn.textContent="백업 중...";
  try{await loadXlsx();
   var d=await Promise.all(T.map(function(t){return getAllRows(t[0])}));
