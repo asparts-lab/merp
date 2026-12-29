@@ -715,12 +715,50 @@ function xfBlock(w){
  if(l.length)h+='<div style="margin:4px 0"><b>지시 '+n(w.qty)+' · 이동 '+n(sum)+' · 남음 '+n(left)+'</b></div>'+l.map(function(t){return '<div class="sub" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0"><span>'+t.seq+'차 '+n(t.qty)+'개 · '+fmtTime(t.at)+'</span>'+xfDel(t)+'</div>'}).join("");
  if(left>0)h+=xfm==w.id?'<form id="fxf" data-id="'+w.id+'" style="margin:6px 0 12px"><label>이번 대차 수량 (남음 '+n(left)+'개)<input name="q" type="number" min="0.001" max="'+left+'" step="any" inputmode="decimal" value="'+e(xfq)+'" required></label><div style="display:flex;gap:8px"><button class="btn">저장하고 인쇄</button><button type="button" class="btn s" data-xf="cancel">취소</button></div></form>':'<button type="button" class="btn" data-xf="open" data-id="'+w.id+'" style="width:100%;margin:4px 0 12px">이동 전표</button>';
  return h}
+/* 이동 전표 = 현장 '조립후라벨' 양식: A4 한 장에 같은 라벨 2개, 가운데 자르는 선 */
+function lbCode(c){c=String(c||"");return /^\d{5}[A-Z0-9]{3}/i.test(c)?c.slice(0,5)+"-"+c.slice(5):c}
+/* 라벨에만 쓰는 짧은 품명 (MERP 품명은 그대로). S/SIDE·R/GRILLE은 현장 표현, LH·RH·FRT·RR과 괄호 안 내용은 남김 */
+function lbName(x){
+ var v=String(x||"").toUpperCase().replace(/\s+/g," ").trim()
+  .replace(/\bASS['`]?Y\b/g,"").replace(/\(\s*\)/g,"")
+  .replace(/\bMOL(D|DIN)['`]G\b/g,"MLDG").replace(/\bS\/SILL\b/g,"S/SIDE").replace(/\bQUARTER\b/g,"QTR")
+  .replace(/GRILLE\s*-\s*RADIATOR|GRILLE\s+RADIATOR\b|RADIATOR\s+GRILLE/,"R/GRILLE")
+  .replace(/\b(SIDE\s*SILL|SILL\s*SIDE)\b/,"S/SIDE")
+  .replace(/\bMOU?LDING\b/g,"MLDG").replace(/\bGARNISH\b/g,"GNSH")
+  .replace(/\b(MLDG|GNSH)\s*-\s*S\/SIDE\s*,?/,"S/SIDE $1 ")
+  .replace(/^GNSH[\s-]+([^,()]+?)(\s+SIDE)?\s*,?\s*(LH\/RH|LH|RH)\b/,"$1 GNSH $3")
+  .replace(/\bFENDER\b/g,"FNDR").replace(/\bFRONT\b/g,"FRT").replace(/\bREAR\b/g,"RR").replace(/\bBUMPER\b/g,"BPR")
+  .replace(/\b(BRACKET\b|BRK'T\b)/g,"BRKT").replace(/\bCOVER\b/g,"CVR");
+ return v.replace(/MLDG['`]G\b/g,"MLDG").replace(/^MLDG S\/SIDE\b/,"S/SIDE MLDG").replace(/\(\s*\)/g,"").replace(/\s*\/\s*(?=[LR]H\b)/,function(m,i,all){return /[LR]H$/.test(all.slice(0,i).trim())?m:" "}).replace(/\s+/g," ").replace(/\s*-\s*/g,"-").replace(/\s+,/g,",").trim()}
 function xfSlip(t){
  var w=xfWo(t);if(!w){say("작업지시를 찾을 수 없습니다.");return}
- var p=prod(w.prod),code=p.code||p.name,k=cokey(code),o=cords.filter(function(c){return cokey(c.code)===k&&c.vendor})[0],sum=xfSum(xfOf(w.id).filter(function(x){return x.seq<=t.seq}));
- function tr(a,b,big){return '<tr><th style="border:1px solid #000;padding:8px;width:28%;text-align:left">'+a+'</th><td style="border:1px solid #000;padding:8px;'+(big?'font-size:30px;font-weight:700':'')+'">'+b+'</td></tr>'}
- rpShow('<div style="color:#000;font-size:16px;max-width:520px;margin:0 auto"><h2 style="text-align:center;margin:0 0 10px">이동 전표 (생산 → 포장)'+(w.pr?' [연습]':'')+'</h2><table style="width:100%;border-collapse:collapse">'+
-  tr("품번",e(code),true)+(p.code&&p.name!==p.code?tr("품명",e(p.name)):'')+tr("이번 수량",n(t.qty)+"개",true)+tr("차수",t.seq+"차")+tr("누적 / 지시",n(sum)+" / "+n(w.qty)+"개")+tr("업체",e(o?o.vendor:""))+tr("라인",e(w.line||""))+tr("일시",rpDay(t.at)+" "+rpTime(t.at))+tr("전표번호","T-"+t.id)+tr("인수 확인","&nbsp;")+'</table></div>')}
+ var p=prod(w.prod),code=lbCode(p.code||p.name),name=p.name===p.code?"":lbName(p.name);
+ function fit(v,big,len){return Math.max(16,Math.floor(v.length>len?big*len/v.length:big))}
+ function tr(k,v,h,size){return '<tr style="height:'+h+'mm"><th style="border:1.5px solid #000;width:27%;font-size:30pt;font-weight:400;letter-spacing:.35em;text-align:center;padding:0">'+k+'</th><td style="border:1.5px solid #000;font-size:'+size+'pt;font-weight:700;text-align:center;padding:0 2mm;line-height:1.2;overflow:hidden;word-break:break-word">'+v+'</td></tr>'}
+ var qty='<div style="display:flex;align-items:center"><span style="flex:1"></span><span style="font-size:66pt;line-height:1">'+n(t.qty)+'</span><span style="flex:1;text-align:right;font-size:48pt;line-height:1">EA</span></div>';
+ var one='<table style="width:100%;border-collapse:collapse;table-layout:fixed">'+tr("차종",e(p.car||""),17,40)+tr("품번",e(code),29,fit(code,44,13))+tr("품명",e(name),23,fit(name,name.length>16?28:40,name.length>16?36:14))+tr("수량",qty,38,48)+tr("일자",rpDay(t.at)+(w.pr?' <span style="font-size:14pt">[연습]</span>':''),18,30)+'</table>';
+ rpShow('<div style="color:#000;font-family:sans-serif;padding:0 1mm">'+one+'<div style="border-top:2px dashed #000;margin:6mm 0"></div>'+one+'</div>')}
+/* 차종: 원본 파일 BOM통합 시트의 '차종'·'제품 최종 품번'을 읽어 제품에 넣음 (슈퍼계정) */
+function carBox(){if(!sup)return"";var have=prods.filter(function(p){return p.car}).length;
+ return '<div class="card"><label>차종 불러오기 (원본 파일 · BOM통합 시트)<input id="carfile" type="file" accept=".xlsx,.xlsm,.xlsb"></label><div class="sub">차종이 들어간 제품 '+n(have)+' / '+n(prods.length)+'개</div></div>'}
+async function carRead(file){
+ say("파일을 읽는 중입니다...");
+ try{
+  await loadXlsx();
+  var wb=XLSX.read(await file.arrayBuffer(),{sheets:["BOM통합"]}),ws=wb.Sheets["BOM통합"];if(!ws)throw new Error("BOM통합 시트가 없습니다.");
+  var rows=XLSX.utils.sheet_to_json(ws,{header:1,blankrows:false}),h=-1,ci=-1,pi=-1;
+  for(var i=0;i<rows.length&&i<20;i++){var r=Array.from(rows[i],function(x){return String(x==null?"":x).replace(/\s/g,"")});if(r.indexOf("차종")>=0&&r.indexOf("제품최종품번")>=0){h=i;ci=r.indexOf("차종");pi=r.indexOf("제품최종품번");break}}
+  if(h<0)throw new Error("'차종'과 '제품 최종 품번' 칸을 찾지 못했습니다.");
+  var map={};rows.slice(h+1).forEach(function(r){var k=cokey(r[pi]),c=String(r[ci]==null?"":r[ci]).trim();if(k&&c)map[k]=c});
+  var g={},total=0;prods.forEach(function(p){var c=p.code&&map[cokey(p.code)];if(c&&c!==p.car){(g[c]=g[c]||[]).push(p.id);total++}});
+  if(!total){say("새로 넣을 차종이 없습니다.");return}
+  if(!confirm("제품 "+total+"개에 차종을 넣을까요?"))return;
+  var cars=Object.keys(g),done=0;
+  for(var j=0;j<cars.length;j++)for(var a=0;a<g[cars[j]].length;a+=200){
+   var res=await sb.from("products").update({car:cars[j]}).in("id",g[cars[j]].slice(a,a+200)).select("id");if(res.error)throw res.error;done+=res.data.length}
+  await load();draw();say("차종을 "+n(done)+"개 제품에 넣었습니다.")
+ }catch(err){say("차종 불러오기 실패: "+err.message)}}
+document.addEventListener("change",function(ev){if(ev.target.id=="carfile"&&sup){var f=ev.target.files[0];ev.target.value="";if(f)carRead(f)}});
 function xfMonth(x){return rpDay(x).slice(0,7)}
 function xfList(){return transfers.filter(function(t){return xfMonth(t.at)==xmon}).sort(function(a,b){return String(b.at).localeCompare(String(a.at))||b.id-a.id})}
 function vXfer(){
@@ -827,7 +865,7 @@ function draw(){
   else if(g&&!g.o)s="";
   return s}).join("");
  $("ttl").textContent=TABS.filter(function(t){return t[0]==tab})[0][1];
- $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:vBom,bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},xfer:vXfer,bad:vBad,cord:vCord})[tab]()+"</section>";drawLines()}
+ $("app").innerHTML=(PRACTICE?'<div class="pmode">연습 모드 — 지금 만드는 작업지시는 재고가 바뀌지 않습니다</div>':"")+(grp(tab)?'<div class="subtabs">'+grp(tab).k.map(function(k){return '<button data-t="'+k+'" aria-selected="'+(k==tab)+'">'+TABS.filter(function(t){return t[0]==k})[0][1]+'</button>'}).join("")+'</div>':"")+"<section>"+({dash:vDash,bom:function(){return carBox()+vBom()},bomlist:vBomList,loc:vLoc,audit:vAudit,stock:vStock,recv:vRecv,work:vWork,workhist:function(){return vWork(true)},xfer:vXfer,bad:vBad,cord:vCord})[tab]()+"</section>";drawLines()}
 
 var SUPABASE_URL="https://ahesjpavanomcsrthiqm.supabase.co",SUPABASE_KEY="sb_publishable_fS2r_A8e2mPtP4e1QAWp6g_g_cOFLg_",uid=null;
 var sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
@@ -857,7 +895,7 @@ async function load(){
  mats=d[0].map(function(x){return{id:x.id,code:x.code,name:x.name,unit:x.unit,safe:+x.safe,stock:+x.stock,loc:x.loc||""}});
  var bomByProduct=Object.create(null);
  d[2].forEach(function(b){var k=String(b.product_id);if(!bomByProduct[k])bomByProduct[k]=[];bomByProduct[k].push([b.mat_id,+b.qty]);});
- prods=d[1].map(function(x){return{id:x.id,code:x.code||"",name:x.name,bom:bomByProduct[String(x.id)]||[]}});
+ prods=d[1].map(function(x){return{id:x.id,code:x.code||"",name:x.name,car:x.car||"",bom:bomByProduct[String(x.id)]||[]}});
  orders=d[3].map(function(x){return{id:x.id,month:x.month,mat:x.mat_id,qty:+x.qty,got:+x.got}});
  receipts=d[4].map(function(x){return{id:x.id,mat:x.mat_id,qty:+x.qty,lot:x.lot,at:md(x.created_at)}});
  wos=d[5].map(function(x){return{id:x.id,prod:x.product_id,qty:+x.qty,due:x.due||"",st:x.status,dm:x.done_month,line:x.line||"",made:x.made_qty==null?null:+x.made_qty,pr:!!x.practice,sa:x.started_at,ea:x.ended_at}});
