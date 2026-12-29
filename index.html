@@ -94,10 +94,13 @@ input:focus,select:focus,button:focus-visible{outline:2px solid var(--ac);outlin
  #msg{bottom:24px}
  .cols{display:grid;grid-template-columns:3fr 2fr;gap:16px;align-items:start}
 }
-#lvbox{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8;display:flex;align-items:center;justify-content:center;padding:12px}
+#lvbox,#gdbox{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:8;display:flex;align-items:center;justify-content:center;padding:12px}
 .lvwin{background:var(--sf);border-radius:10px;overflow:hidden;width:100%;max-width:640px;height:86vh;height:86dvh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.4)}
 .lvhead{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;background:var(--side);color:#fff}
 .lvhead button{border:0;background:none;color:#fff;font-size:20px;min-width:40px;min-height:40px;cursor:pointer}
+.gdban{background:#ffb020;color:#1b1b1b;font-weight:700;text-align:center;padding:8px}
+.gdtip{padding:10px 14px;border-bottom:1px solid var(--ln);background:var(--hl);font-weight:700}
+#gdbox .gdon{outline:4px solid #e8890c;outline-offset:2px;background:#ffe9c7;color:#4a2a00;font-weight:700;opacity:1}
 .lvtabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:10px;border-bottom:1px solid var(--ln)}
 .lvtabs button{border:1px solid var(--ln);background:none;color:inherit;font:inherit;font-size:14px;border-radius:6px;padding:9px 2px;cursor:pointer}
 .lvtabs button[aria-pressed=true]{background:var(--top);border-color:var(--top);color:#fff;font-weight:700}
@@ -489,7 +492,7 @@ function vWork(pastOnly){
   return days.map(function(k){return '<details class="dt" data-day="'+k+'"'+(raw||whopen[k]?' open':'')+'><summary><span style="flex:1">'+k+' · '+total(by[k])+'</span></summary><div class="card">'+byLine(by[k],card)+'</div></details>'}).join("")||'<div class="empty">'+(raw?'검색 결과가 없습니다.':'이 달의 지난 작업이 없습니다.')+'</div>'};
  var hist='<h2>오늘 작업 ('+td+') · '+total(today)+'</h2><div class="card">'+(byLine(today,card)||'<div class="empty">오늘 완료한 작업이 없습니다.</div>')+'</div>';
  if(pastOnly)return '<h2>지난 작업</h2><div class="card"><label>월 선택<select id="whm">'+opts+'</select></label><input id="whq" autocomplete="off" placeholder="제품 품번·품명 검색" value="'+e(whq)+'" style="margin-top:8px"></div><div id="whres">'+whHtml()+'</div>';
- return '<button type="button" class="btn" data-lv="open" style="width:100%;margin-bottom:12px">라인 현황 보기</button><div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>작업일시<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div><h2>작업 일보</h2><div class="card"><label>날짜<input id="rpd" type="date" value="'+(rpDate||td)+'"></label><button type="button" class="btn" id="rpbtn">일보 내려받기 (엑셀)</button><button type="button" class="btn" id="rpprint">일보 인쇄</button></div>'+practiceBox()+'</div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
+ return '<button type="button" class="btn" data-lv="open" style="width:100%;margin-bottom:8px">라인 현황 보기</button><button type="button" class="btn s" data-gd="open" style="width:100%;margin:0 0 12px">❓ 도움말 (연습 · 저장 안 됨)</button><div class="cols"><div><h2>작업지시 만들기</h2><div class="card"><form id="fw"><label>제품'+pk("wp","p","완제품 품번 검색")+'</label><div class="f2"><label>수량<input id="wq" type="number" min="1" required inputmode="numeric"></label><label>작업일시<input id="wd" type="date" required></label></div>'+lineFields("",true)+'<button class="btn">작업지시 등록</button></form></div><h2>작업 일보</h2><div class="card"><label>날짜<input id="rpd" type="date" value="'+(rpDate||td)+'"></label><button type="button" class="btn" id="rpbtn">일보 내려받기 (엑셀)</button><button type="button" class="btn" id="rpprint">일보 인쇄</button></div>'+practiceBox()+'</div><div><h2>작업지시 목록</h2><div class="card">'+h+'</div>'+hist+'</div></div>'}
 
 document.addEventListener("input",function(ev){if(ev.target.id=="whq"){whq=ev.target.value;$("whres").innerHTML=whHtml()}});
 document.addEventListener("change",function(ev){if(ev.target.id=="whm"){whm=ev.target.value;$("whres").innerHTML=whHtml()}});
@@ -660,6 +663,42 @@ document.addEventListener("click",function(ev){
  else{lsel=b.dataset.ll;drawLines();$("lvbox").querySelector(".lvbody").scrollTop=0}});
 document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("lvbox"))history.back()});
 window.addEventListener("popstate",closeLines);
+/* 도움말: 가짜 화면으로 따라 눌러 보는 연습. 서버에 아무것도 저장하지 않음 (data-gd 버튼만 사용) */
+var GD={start:["작업 시작",["'라인 현황 보기'를 누르세요.","내가 일하는 라인(1라인)을 누르세요.","대기 작업의 '시작'을 누르세요.","잘하셨어요! 작업이 '진행 중'이 됐습니다."]],
+ done:["작업 완료",["'라인 현황 보기'를 누르세요.","내가 일하는 라인(1라인)을 누르세요.","진행 중 작업의 '완료'를 누르세요.","실제 만든 수량을 확인하고 '확정'을 누르세요. 모자라면 숫자를 고쳐요.","잘하셨어요! 작업 완료가 끝났습니다."]],
+ bad:["불량 등록",["'라인 현황 보기'를 누르세요.","내가 일하는 라인(1라인)을 누르세요.","불량이 난 작업의 '+ 불량'을 누르세요.","불량 난 자재를 누르세요. 색상 버튼이 나오면 색상도 골라요.","불량 유형을 누르세요. (예: 수축)","수량을 확인하고 '불량 저장'을 누르세요.","잘하셨어요! 불량 등록이 끝났습니다."]],
+ note:["특기 사항",["'라인 현황 보기'를 누르세요.","내가 일하는 라인(1라인)을 누르세요.","작업의 '특기 사항'을 누르세요.","종류를 누르세요. (예: 비가동)","내용을 적고 '저장'을 누르세요.","잘하셨어요! 특기 사항을 적었습니다."]]};
+var gdk=null,gdn=0;
+function gdBtn(label,at,cls){return '<button type="button" class="'+(cls===undefined?'btn s':cls)+(gdn===at?' gdon':'')+'" data-gd="'+(gdn===at?'next':'no')+'">'+label+'</button>'}
+function gdScreen(){
+ var last=GD[gdk][1].length-1;
+ if(gdn===last)return '<div class="empty">연습이 끝났습니다. 실제 기록은 바뀌지 않았습니다.</div><div style="display:flex;gap:8px"><button type="button" class="btn" data-gd="menu">다른 연습 하기</button><button type="button" class="btn s" data-gd="close">닫기</button></div>';
+ if(gdn===0)return '<h2>작업 화면</h2>'+gdBtn("라인 현황 보기",0,"btn");
+ var h='<div class="lvtabs" style="padding:10px 0;grid-template-columns:repeat(3,1fr)">'+["1라인","2라인","3라인"].map(function(l,i){return '<button type="button" data-gd="'+(!i&&gdn===1?'next':'no')+'" class="'+(!i&&gdn===1?'gdon':'')+'" aria-pressed="'+(!i&&gdn>1)+'">'+l+'</button>'}).join("")+'</div>';
+ if(gdn===1)return h;
+ h+='<div class="row"><div><b>연습용 품번</b><div class="sub">'+(gdk=="start"?"대기 중":"진행 중")+'</div></div><div class="num">5개'+(gdk=="start"?'<div>'+gdBtn("시작",2)+'</div>':'')+(gdk=="done"&&gdn<3?'<div>'+gdBtn("완료",2)+'</div>':'')+'</div></div>';
+ if(gdk=="done"&&gdn===3)h+='<label>실제 생산 수량 (목표 5개)<input type="number" inputmode="decimal" value="5"></label>'+gdBtn("확정",3,"btn");
+ if(gdk=="bad"||gdk=="note")h+='<div style="display:flex;gap:6px;justify-content:flex-end;margin:6px 0 10px">'+gdBtn("+ 불량",gdk=="bad"?2:-1)+gdBtn("특기 사항",gdk=="note"?2:-1)+'</div>';
+ var wrap='<div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px">';
+ if(gdk=="bad"&&gdn>=3)h+='<div class="sub">불량 난 자재</div>'+wrap+gdBtn("연습 자재 A",3)+gdBtn("연습 자재 B",-1)+'</div><div class="sub">불량 유형</div>'+wrap+gdBtn("수축",4)+gdBtn("미성형",-1)+gdBtn("BURR",-1)+'</div><label>수량<input type="number" inputmode="decimal" value="1"></label>'+gdBtn("불량 저장",5,"btn");
+ if(gdk=="note"&&gdn>=3)h+=wrap+gdBtn("불량 원인",-1)+gdBtn("비가동",3)+gdBtn("작업지연",-1)+gdBtn("기타",-1)+'</div><label>내용<input maxlength="200" autocomplete="off" value="금형 교체"></label>'+gdBtn("저장",4,"btn");
+ return h}
+function gdDraw(){
+ var box=$("gdbox");if(!box)return;
+ var menu=!gdk,tip=menu?"무엇을 연습할까요?":(gdn<GD[gdk][1].length-1?(gdn+1)+". ":"")+GD[gdk][1][gdn];
+ var body=menu?Object.keys(GD).map(function(k){return '<button type="button" class="btn" data-gd="pick" data-gk="'+k+'" style="width:100%;margin-top:10px">'+GD[k][0]+'</button>'}).join(""):gdScreen();
+ box.innerHTML='<div class="lvwin" role="dialog" aria-modal="true" aria-label="도움말 연습"><div class="lvhead"><b>도움말'+(menu?'':' · '+GD[gdk][0])+'</b><button type="button" data-gd="close" aria-label="닫기">✕</button></div><div class="gdban">연습 중 · 저장 안 됨</div><div class="gdtip" aria-live="polite">'+tip+'</div><div class="lvbody">'+body+'</div></div>';
+ var on=box.querySelector(".gdon");if(on)on.scrollIntoView({block:"nearest"})}
+function gdClose(){var box=$("gdbox");if(box){box.remove();document.body.style.overflow=""}}
+document.addEventListener("click",function(ev){
+ var b=ev.target.closest("[data-gd]");if(!b)return;var a=b.dataset.gd;
+ if(a=="open"){if($("gdbox"))return;gdk=null;var box=document.createElement("div");box.id="gdbox";document.body.appendChild(box);document.body.style.overflow="hidden";history.pushState({v:"guide"},"");gdDraw()}
+ else if(a=="close"){history.back();return}
+ else if(a=="pick"){gdk=b.dataset.gk;gdn=0;gdDraw()}
+ else if(a=="menu"){gdk=null;gdDraw()}
+ else if(a=="next"){gdn++;gdDraw()}});
+document.addEventListener("keydown",function(ev){if(ev.key=="Escape"&&$("gdbox"))history.back()});
+window.addEventListener("popstate",gdClose);
 /* 고객사 발주: 품번이 같은 제품에 BOM이 있으면 연결됨 */
 var cords=[],coq="",cohide=false,colim=50,covd="전체";
 function cokey(c){return String(c||"").replace(/[\s-]/g,"").toUpperCase()}
